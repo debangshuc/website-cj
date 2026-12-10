@@ -49,6 +49,7 @@ ERROR_STATUS_BY_CODE: dict[str, int] = {
     "LAST_OWNER": 409,
     "CANNOT_CHANGE_OWN_ROLE": 409,
     "USER_EXISTS": 409,
+    "INVITE_NOT_PENDING": 409,
     "INVALID_IMAGE_TYPE": 415,
     "IMAGE_TOO_LARGE": 413,
     "STORAGE_LIMIT_REACHED": 507,
@@ -81,6 +82,7 @@ DEFAULT_MESSAGE_BY_CODE: dict[str, str] = {
     "NOT_FOUND": "Resource not found.",
     "METHOD_NOT_ALLOWED": "Method not allowed.",
     "VALIDATION_ERROR": "The request contains invalid fields.",
+    "INVITE_NOT_PENDING": "Only a pending invitation can be resent.",
     "INTERNAL_ERROR": "An unexpected error occurred.",
     "SERVICE_UNAVAILABLE": "A required dependency is unavailable.",
 }

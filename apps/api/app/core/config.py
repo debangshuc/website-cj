@@ -9,7 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 AppEnv = Literal["local", "test", "production"]
@@ -53,6 +53,13 @@ class Settings(BaseSettings):
     supabase_jwt_audience: str = "authenticated"
     auth_jwks_cache_seconds: int = Field(default=300, ge=1)
     auth_clock_skew_seconds: int = Field(default=30, ge=0, le=60)
+
+    # Supabase Auth admin operations (invites, bans). The service-role key is
+    # never exposed to the browser and is only read by the admin adapter. It is
+    # intentionally optional so the API starts and serves safe routes without it.
+    supabase_service_role_key: SecretStr = SecretStr("")
+    supabase_admin_timeout_seconds: float = Field(default=10.0, gt=0, le=30)
+    web_app_url: str = "http://localhost:3000"
 
     @field_validator("log_level")
     @classmethod
@@ -120,6 +127,11 @@ class Settings(BaseSettings):
         if base:
             return f"{base}/auth/v1"
         return ""
+
+    @property
+    def invite_redirect_url(self) -> str:
+        """Where the Supabase invite email sends the user after verification."""
+        return f"{self.web_app_url.strip().rstrip('/')}/invite"
 
     @property
     def docs_enabled(self) -> bool:

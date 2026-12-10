@@ -5,6 +5,7 @@ description = "Retro Chibi Inventory API"
 requires-python = ">=3.12"
 dependencies = [
     "asyncpg>=0.30.0",
+    "email-validator>=2.2.0",
     "fastapi>=0.115.0",
     "httpx>=0.28.0",
     "pydantic-settings>=2.6.0",

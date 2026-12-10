@@ -20,6 +20,8 @@ from app.core.db import dispose_engine
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.modules.admin.router import router as admin_users_router
+from app.modules.catalog.router import router as catalog_router
 from app.modules.identity.router import router as identity_router
 
 CORS_ALLOW_METHODS = ["GET", "POST", "PATCH", "DELETE", "OPTIONS"]
@@ -68,6 +70,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_exception_handlers(application)
     application.include_router(health_router)
     application.include_router(identity_router)
+    application.include_router(admin_users_router)
+    application.include_router(catalog_router)
 
     return application
 
