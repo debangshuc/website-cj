@@ -1,7 +1,8 @@
-"""Product endpoints (06-api-contract.md §8).
+"""Product and category endpoints (06-api-contract.md §8, §9).
 
 Staff may read the catalogue but never receives purchase cost, inventory value or margin.
 Owner-only writes are guarded server-side; the permission list is UI metadata only.
+Categories are Owner-only for reads and writes; Staff receive active names through `/meta`.
 """
 
 from __future__ import annotations
@@ -13,9 +14,13 @@ from fastapi import APIRouter, Query, Request, status
 
 from app.core.config import Settings
 from app.core.permissions import require_owner
-from app.modules.catalog.dependencies import CatalogServiceDep
+from app.modules.catalog.dependencies import CatalogServiceDep, CategoryServiceDep
 from app.modules.catalog.models import InventorySummaryRecord, ProductRecord
 from app.modules.catalog.schemas import (
+    CategoryCreate,
+    CategoryEnvelope,
+    CategoryListEnvelope,
+    CategoryUpdate,
     InventorySummary,
     ListMeta,
     OwnerInventorySummary,
@@ -29,6 +34,7 @@ from app.modules.catalog.schemas import (
     StaffProductEnvelope,
     StaffProductItem,
     StaffProductListEnvelope,
+    category_item,
     product_item,
     staff_product_item,
 )
@@ -213,3 +219,83 @@ async def restore_product(
     require_owner(user)
     record = await service.restore_product(user, product_id)
     return ProductEnvelope(data=_owner_item(record, request))
+
+
+categories_router = APIRouter(prefix="/categories", tags=["categories"])
+
+
+@categories_router.get(
+    "",
+    response_model=CategoryListEnvelope,
+    summary="List categories with active-product counts",
+)
+async def list_categories(
+    user: CurrentUserDep,
+    service: CategoryServiceDep,
+    include_inactive: Annotated[bool, Query(description="Include inactive categories")] = False,
+) -> CategoryListEnvelope:
+    require_owner(user)
+    records = await service.list_categories(include_inactive=include_inactive)
+    return CategoryListEnvelope(data=[category_item(record) for record in records])
+
+
+@categories_router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    response_model=CategoryEnvelope,
+    summary="Create a category",
+)
+async def create_category(
+    payload: CategoryCreate,
+    user: CurrentUserDep,
+    service: CategoryServiceDep,
+) -> CategoryEnvelope:
+    require_owner(user)
+    record = await service.create_category(user, payload)
+    return CategoryEnvelope(data=category_item(record))
+
+
+@categories_router.patch(
+    "/{category_id}",
+    response_model=CategoryEnvelope,
+    summary="Rename or redescribe a category",
+)
+async def update_category(
+    category_id: UUID,
+    payload: CategoryUpdate,
+    user: CurrentUserDep,
+    service: CategoryServiceDep,
+) -> CategoryEnvelope:
+    require_owner(user)
+    record = await service.update_category(user, category_id, payload)
+    return CategoryEnvelope(data=category_item(record))
+
+
+@categories_router.post(
+    "/{category_id}/deactivate",
+    response_model=CategoryEnvelope,
+    summary="Deactivate a category with no active products",
+)
+async def deactivate_category(
+    category_id: UUID,
+    user: CurrentUserDep,
+    service: CategoryServiceDep,
+) -> CategoryEnvelope:
+    require_owner(user)
+    record = await service.deactivate_category(user, category_id)
+    return CategoryEnvelope(data=category_item(record))
+
+
+@categories_router.post(
+    "/{category_id}/reactivate",
+    response_model=CategoryEnvelope,
+    summary="Reactivate an inactive category",
+)
+async def reactivate_category(
+    category_id: UUID,
+    user: CurrentUserDep,
+    service: CategoryServiceDep,
+) -> CategoryEnvelope:
+    require_owner(user)
+    record = await service.reactivate_category(user, category_id)
+    return CategoryEnvelope(data=category_item(record))

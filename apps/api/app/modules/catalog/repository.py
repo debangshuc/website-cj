@@ -1,4 +1,5 @@
-"""SQLAlchemy repository for `public.products` and opening-stock movements.
+"""SQLAlchemy repository for `public.products`, `public.categories` and opening-stock
+movements.
 
 All methods participate in the caller's transaction. The service decides when to commit
 so a product, its opening movement and its activity entry stay atomic.
@@ -15,6 +16,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.catalog.models import (
+    CategoryInsert,
+    CategoryRecord,
+    CategoryUpdateValues,
     InventorySummaryRecord,
     ProductFilters,
     ProductInsert,
@@ -41,6 +45,28 @@ _PRODUCT_COLUMNS = """
   p.created_at,
   p.updated_at
 """
+
+_CATEGORY_COLUMNS = """
+  c.id,
+  c.name::text as name,
+  c.description,
+  c.is_active,
+  (
+    select count(*)
+    from public.products p
+    where p.category_id = c.id and p.is_active
+  )::int as product_count,
+  c.created_at,
+  c.updated_at
+"""
+
+_SELECT_CATEGORY_BY_ID = text(
+    f"""
+    select {_CATEGORY_COLUMNS}
+    from public.categories c
+    where c.id = :category_id
+    """
+)
 
 _SELECT_PRODUCT_BY_ID = text(
     f"""
@@ -125,6 +151,13 @@ def _is_duplicate_sku(exc: IntegrityError) -> bool:
     if constraint == "products_sku_key":
         return True
     return "products_sku_key" in str(exc.orig)
+
+
+def _is_duplicate_category(exc: IntegrityError) -> bool:
+    constraint = getattr(exc.orig, "constraint_name", None)
+    if constraint == "categories_name_key":
+        return True
+    return "categories_name_key" in str(exc.orig)
 
 
 class SqlProductRepository:
@@ -448,3 +481,158 @@ class SqlProductRepository:
             {"product_ids": list(product_ids)},
         )
         return [_to_record(row) for row in result.mappings().all()]
+
+
+def _to_category(row: Any) -> CategoryRecord:
+    return CategoryRecord(
+        id=row.id,
+        name=str(row.name),
+        description=str(row.description) if row.description is not None else None,
+        is_active=bool(row.is_active),
+        product_count=int(row.product_count),
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+class SqlCategoryRepository:
+    """Read and write the flat category list for the authenticated API."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def list_categories(self, *, include_inactive: bool) -> list[CategoryRecord]:
+        result = await self._session.execute(
+            text(
+                f"""
+                select {_CATEGORY_COLUMNS}
+                from public.categories c
+                where :include_inactive or c.is_active
+                order by lower(c.name) asc, c.id asc
+                """
+            ),
+            {"include_inactive": include_inactive},
+        )
+        return [_to_category(row) for row in result.mappings().all()]
+
+    async def get_by_id(self, category_id: UUID) -> CategoryRecord | None:
+        result = await self._session.execute(
+            _SELECT_CATEGORY_BY_ID,
+            {"category_id": category_id},
+        )
+        row = result.mappings().one_or_none()
+        return _to_category(row) if row is not None else None
+
+    async def name_exists(self, name: str, *, exclude_id: UUID | None = None) -> bool:
+        # `categories.name` is citext, but a bound text parameter would make `=`
+        # case-sensitive, so compare explicitly.
+        # Zero UUID avoids an untyped NULL parameter; no real row uses it.
+        result = await self._session.execute(
+            text(
+                """
+                select exists (
+                  select 1 from public.categories
+                  where lower(name::text) = lower(:name) and id <> :exclude_id
+                )
+                """
+            ),
+            {"name": name, "exclude_id": exclude_id or UUID(int=0)},
+        )
+        return bool(result.scalar_one())
+
+    async def insert_category(self, values: CategoryInsert) -> CategoryRecord | None:
+        result = await self._session.execute(
+            text(
+                """
+                insert into public.categories (name, description, created_by, updated_by)
+                values (:name, :description, :actor_id, :actor_id)
+                on conflict (name) do nothing
+                returning id
+                """
+            ),
+            {
+                "name": values.name,
+                "description": values.description,
+                "actor_id": values.actor_id,
+            },
+        )
+        category_id = result.scalar_one_or_none()
+        if category_id is None:
+            return None
+        return await self.get_by_id(cast(UUID, category_id))
+
+    async def update_category(
+        self,
+        category_id: UUID,
+        values: CategoryUpdateValues,
+    ) -> CategoryRecord | None:
+        try:
+            # Savepoint so a unique-violation race maps to DUPLICATE_CATEGORY without
+            # poisoning the caller's transaction.
+            async with self._session.begin_nested():
+                result = await self._session.execute(
+                    text(
+                        """
+                        update public.categories
+                           set name = :name,
+                               description = :description,
+                               updated_by = :actor_id
+                         where id = :category_id
+                        returning id
+                        """
+                    ),
+                    {
+                        "category_id": category_id,
+                        "name": values.name,
+                        "description": values.description,
+                        "actor_id": values.actor_id,
+                    },
+                )
+        except IntegrityError as exc:
+            if _is_duplicate_category(exc):
+                return None
+            raise
+
+        if result.scalar_one_or_none() is None:
+            return None
+        return await self.get_by_id(category_id)
+
+    async def set_active(
+        self,
+        category_id: UUID,
+        *,
+        is_active: bool,
+        actor_id: UUID,
+        expected_active: bool,
+        require_no_active_products: bool = False,
+    ) -> CategoryRecord | None:
+        result = await self._session.execute(
+            text(
+                """
+                update public.categories c
+                   set is_active = :is_active,
+                       updated_by = :actor_id
+                 where c.id = :category_id
+                   and c.is_active = :expected_active
+                   and (
+                     not :require_no_active_products
+                     or not exists (
+                       select 1
+                       from public.products p
+                       where p.category_id = c.id and p.is_active
+                     )
+                   )
+                returning c.id
+                """
+            ),
+            {
+                "category_id": category_id,
+                "is_active": is_active,
+                "actor_id": actor_id,
+                "expected_active": expected_active,
+                "require_no_active_products": require_no_active_products,
+            },
+        )
+        if result.scalar_one_or_none() is None:
+            return None
+        return await self.get_by_id(category_id)

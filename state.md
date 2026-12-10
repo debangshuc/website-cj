@@ -11,9 +11,9 @@
 
 **Last updated:** 2026-12-11
 **Current phase:** Phase 1 — Catalog & inventory
-**Current focus:** BE-ADM-02 Done; BE-CAT-02 code complete awaiting hosted SQL Editor migration sign-off
-**Next up:** BE-CAT-01 + BE-CAT-03 after BE-CAT-02 hosted sign-off
-**Application code:** products/users backend integrated
+**Current focus:** BE-CAT-02/INV-01 Done; next pair BE-CAT-03 + FE-CAT-01
+**Next up:** BE-CAT-03 product images and FE-CAT-01 categories page (parallel)
+**Application code:** categories and stock backend integrated
 **Plan:** local-only `docs/implementation-plan.md` (intentionally not versioned)
 **Specs:** local-only `docs/specs/README.md` (intentionally not versioned)
 
@@ -97,10 +97,10 @@ Status values: `Todo`, `In progress`, `Blocked`, `Review`, `Done`.
 | FND-06 | Frontend auth & API session | FE | Done | FND-01, FND-04, FND-05 | subagent FND-06 | 2026-12-08 | independently verified; 128 tests; Prettier clean; root integrated |
 | FND-07 | App shell & navigation | FE | Done | FND-04, FND-06 | subagent FND-07 | 2026-12-09 | code complete; 146 tests; Owner waived visual/keyboard to QA-03 |
 | FND-08 | CI, env & local dev docs | OPS | Done | FND-01, FND-02, FND-03 | subagent FND-08 | 2026-12-08 | independent verified; CI PG18 pinned; root workspace integrated |
-| BE-CAT-01 | Categories backend | BE | Todo | BE-CAT-02, FND-02, FND-03, FND-05 | — | — | product counts need products table |
-| BE-CAT-02 | Products backend | BE | Review | FND-02, FND-03, FND-05 | subagent BE-CAT-02 | 2026-12-11 | code+local verified; hosted migrations pending SQL Editor |
+| BE-CAT-01 | Categories backend | BE | Done | BE-CAT-02, FND-02, FND-03, FND-05 | subagent BE-CAT-01 | 2026-12-11 | independently verified; 187 tests + DB 189; integrated |
+| BE-CAT-02 | Products backend | BE | Done | FND-02, FND-03, FND-05 | subagent BE-CAT-02 | 2026-12-11 | code+local verified; hosted migrations/checks passed |
 | BE-CAT-03 | Product images backend | BE | Todo | BE-CAT-02 | — | — | — |
-| BE-INV-01 | Stock backend | BE | Todo | BE-CAT-02 | — | — | — |
+| BE-INV-01 | Stock backend | BE | Done | BE-CAT-02 | subagent BE-INV-01 | 2026-12-11 | independently verified; 185 tests + DB 188; integrated |
 | FE-CAT-01 | Categories page | FE | Todo | FND-07, BE-CAT-01 | — | — | — |
 | FE-INV-01 | Inventory list | FE | Todo | FND-07, BE-CAT-02 | — | — | — |
 | FE-INV-02 | Product detail & form | FE | Todo | FND-07, BE-CAT-02, BE-CAT-03 | — | — | — |
@@ -350,7 +350,13 @@ Append-only. Record actual commands and observed results, not intentions.
 | 2026-12-11 | BE-CAT-02 + BE-ADM-02 | Combined integration | Pass | API 163 tests incl local PG; web 146 tests + build; CI flags; admin+catalog routers |
 | 2026-12-11 | BE-CAT-02 | Hosted SQL Editor migrations | Pending | Apply products + inventory_movements migrations, then be_cat_02_checks.sql |
 | 2026-12-11 | BE-CAT-02 | SQL Editor compatibility fix | Pass | Removed `\echo` meta-commands from checks; local PG re-run printed `BE-CAT-02 checks passed` |
+| 2026-12-11 | BE-CAT-02 | Hosted sign-off | Pass | Owner confirmed migrations + checks green in the new Supabase project |
+| 2026-12-11 | BE-CAT-02 | BE-CAT-02 marked Done | Pass | Hosted and local verification complete |
 | 2026-12-11 | BE-ADM-02 | BE-ADM-02 marked Done | Pass | Users API integrated; no migration required |
+| 2026-12-11 | BE-CAT-01 | Independent verification | Pass | 187/189 tests; category counts/in-use/owner/activity verified; no migration |
+| 2026-12-11 | BE-INV-01 | Independent verification | Pass | 185/188 tests; stock-in/adjustment/redaction/concurrency verified; no migration |
+| 2026-12-11 | BE-CAT-01 + BE-INV-01 | Combined integration | Pass | API 214 tests; reconcile 0 rows; CAT/INV checks pass after deterministic check fix |
+| 2026-12-11 | BE-INV-01 | Smoke-check determinism fix | Pass | Explicit created_at on same-transaction movements; `BE-INV-01 checks passed` |
 | 2026-12-09 | — | Foundation pause | Paused | Owner instructed pause after FND-06; FND-07 remains Todo |
 | 2026-12-08 | FND-04 | Design-system QA note | Deferred | `/design-system` is signed-out reachable and must be gated/removed before production |
 | 2026-12-08 | FND-02 | Independent verification (fresh agent) | Pass | uv sync, ruff, format, mypy, 23 tests; live /health, /health/ready 200/503, 404/405, CORS, docs gating, secret scan |
@@ -402,6 +408,8 @@ Append-only summaries of meaningful changes.
 - FND-06 known gaps: session expiry during a form redirects immediately (no in-memory form preservation), reset/invite token cases are session-based, and unauthorized navigation is not audit-logged. Acceptance is met; track for later hardening.
 - BE-CAT-02 is code-complete but its two migrations still need the hosted Supabase SQL Editor sign-off. `inventory_movements.sale_id` has no FK until BE-SAL-01.
 - BE-ADM-02 gaps: no automated DB integration harness, ban/unban and invite are not atomic with Supabase Auth, `INVITE_NOT_PENDING` is a new 409 code not yet in the API contract table, and the 60s resend throttle is UI-only.
+- BE-CAT-01 risk: product creation validates category existence but not `is_active`; pickers hide inactive categories. Track for FE/product-form hardening.
+- BE-INV-01 adds no migration; movement history `sale_code` stays null until BE-SAL-02.
 
 ---
 

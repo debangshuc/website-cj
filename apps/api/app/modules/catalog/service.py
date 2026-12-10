@@ -19,6 +19,10 @@ from app.core.auth import CurrentUser
 from app.core.errors import ApiError
 from app.modules.catalog.models import (
     DEFAULT_LOW_STOCK_THRESHOLD,
+    CategoryInsert,
+    CategoryRecord,
+    CategoryRepository,
+    CategoryUpdateValues,
     InventorySummaryRecord,
     ProductFilters,
     ProductInsert,
@@ -31,6 +35,8 @@ from app.modules.catalog.models import (
 from app.modules.catalog.repository import SqlProductRepository
 from app.modules.catalog.schemas import (
     MAX_SEARCH_LENGTH,
+    CategoryCreate,
+    CategoryUpdate,
     ProductCreate,
     ProductUpdate,
 )
@@ -437,3 +443,207 @@ async def lock_products(
     no-op for an empty list.
     """
     return await SqlProductRepository(session).lock_by_ids(product_ids)
+
+
+class CategoryService:
+    """Application service for the flat category list (09-business-rules.md section 6)."""
+
+    def __init__(
+        self,
+        repository: CategoryRepository,
+        session: AsyncSession,
+        *,
+        activity: ActivityWriter | None = None,
+    ) -> None:
+        self._repository = repository
+        self._session = session
+        self._activity = activity or SqlActivityWriter(session)
+
+    @asynccontextmanager
+    async def _mutation(self) -> AsyncIterator[None]:
+        """Commit a unit of work, roll back on any failure, then re-raise."""
+        try:
+            yield
+            await self._session.commit()
+        except Exception:
+            await self._session.rollback()
+            raise
+
+    async def list_categories(self, *, include_inactive: bool) -> list[CategoryRecord]:
+        return await self._repository.list_categories(include_inactive=include_inactive)
+
+    async def get_category(self, category_id: UUID) -> CategoryRecord:
+        record = await self._repository.get_by_id(category_id)
+        if record is None:
+            raise ApiError("NOT_FOUND", "Category not found.")
+        return record
+
+    async def create_category(self, user: CurrentUser, payload: CategoryCreate) -> CategoryRecord:
+        if await self._repository.name_exists(payload.name):
+            raise ApiError(
+                "DUPLICATE_CATEGORY",
+                "A category with this name already exists.",
+            )
+
+        async with self._mutation():
+            record = await self._repository.insert_category(
+                CategoryInsert(
+                    name=payload.name,
+                    description=payload.description,
+                    actor_id=user.id,
+                )
+            )
+            if record is None:
+                raise ApiError(
+                    "DUPLICATE_CATEGORY",
+                    "A category with this name already exists.",
+                )
+            await self._activity.record(
+                ActivityEntry(
+                    actor_id=user.id,
+                    actor_name=user.full_name,
+                    action="category.created",
+                    entity_type="category",
+                    entity_id=record.id,
+                    summary=f"Created category {record.name}",
+                    metadata={"name": record.name},
+                )
+            )
+        return record
+
+    async def update_category(
+        self,
+        user: CurrentUser,
+        category_id: UUID,
+        payload: CategoryUpdate,
+    ) -> CategoryRecord:
+        record = await self.get_category(category_id)
+        fields = payload.model_fields_set
+        name = payload.name if "name" in fields and payload.name is not None else record.name
+        description = payload.description if "description" in fields else record.description
+
+        if name != record.name and await self._repository.name_exists(
+            name,
+            exclude_id=category_id,
+        ):
+            raise ApiError(
+                "DUPLICATE_CATEGORY",
+                "A category with this name already exists.",
+            )
+
+        async with self._mutation():
+            updated = await self._repository.update_category(
+                category_id,
+                CategoryUpdateValues(
+                    name=name,
+                    description=description,
+                    actor_id=user.id,
+                ),
+            )
+            if updated is None:
+                if await self._repository.name_exists(name, exclude_id=category_id):
+                    raise ApiError(
+                        "DUPLICATE_CATEGORY",
+                        "A category with this name already exists.",
+                    )
+                raise ApiError("NOT_FOUND", "Category not found.")
+            await self._activity.record(
+                ActivityEntry(
+                    actor_id=user.id,
+                    actor_name=user.full_name,
+                    action="category.updated",
+                    entity_type="category",
+                    entity_id=updated.id,
+                    summary=f"Updated category {updated.name}",
+                    metadata={
+                        "name": updated.name,
+                        "changed_fields": _category_changed_fields(record, updated),
+                    },
+                )
+            )
+        return updated
+
+    async def deactivate_category(self, user: CurrentUser, category_id: UUID) -> CategoryRecord:
+        record = await self.get_category(category_id)
+        if not record.is_active:
+            return record
+        if record.product_count > 0:
+            raise _category_in_use(record.product_count)
+
+        async with self._mutation():
+            deactivated = await self._repository.set_active(
+                category_id,
+                is_active=False,
+                actor_id=user.id,
+                expected_active=True,
+                require_no_active_products=True,
+            )
+            if deactivated is None:
+                current = await self._repository.get_by_id(category_id)
+                if current is None:
+                    raise ApiError("NOT_FOUND", "Category not found.")
+                if not current.is_active:
+                    return current
+                # The conditional update fails only when an active product appeared
+                # between the read and the write.
+                raise _category_in_use(current.product_count)
+            await self._activity.record(
+                ActivityEntry(
+                    actor_id=user.id,
+                    actor_name=user.full_name,
+                    action="category.deactivated",
+                    entity_type="category",
+                    entity_id=deactivated.id,
+                    summary=f"Deactivated category {deactivated.name}",
+                    metadata={"name": deactivated.name},
+                )
+            )
+        return deactivated
+
+    async def reactivate_category(self, user: CurrentUser, category_id: UUID) -> CategoryRecord:
+        record = await self.get_category(category_id)
+        if record.is_active:
+            return record
+
+        async with self._mutation():
+            reactivated = await self._repository.set_active(
+                category_id,
+                is_active=True,
+                actor_id=user.id,
+                expected_active=False,
+            )
+            if reactivated is None:
+                current = await self._repository.get_by_id(category_id)
+                if current is None:
+                    raise ApiError("NOT_FOUND", "Category not found.")
+                if current.is_active:
+                    return current
+                raise ApiError("NOT_FOUND", "Category not found.")
+            await self._activity.record(
+                ActivityEntry(
+                    actor_id=user.id,
+                    actor_name=user.full_name,
+                    action="category.reactivated",
+                    entity_type="category",
+                    entity_id=reactivated.id,
+                    summary=f"Reactivated category {reactivated.name}",
+                    metadata={"name": reactivated.name},
+                )
+            )
+        return reactivated
+
+
+def _category_in_use(product_count: int) -> ApiError:
+    return ApiError(
+        "CATEGORY_IN_USE",
+        "This category has active products. Move them to another category first.",
+        details={"product_count": product_count},
+    )
+
+
+def _category_changed_fields(before: CategoryRecord, after: CategoryRecord) -> list[str]:
+    return [
+        field
+        for field in ("name", "description")
+        if getattr(before, field) != getattr(after, field)
+    ]

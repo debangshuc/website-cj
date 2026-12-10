@@ -1,4 +1,5 @@
-"""Request and response schemas for the product endpoints (06-api-contract.md §8).
+"""Request and response schemas for the product and category endpoints
+(06-api-contract.md §8, §9).
 
 Owner and Staff responses are separate models so cost fields are absent—not merely
 ``null``—for Staff. Request models reject unknown fields: stock, `is_active` and image
@@ -14,7 +15,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.modules.catalog.models import ProductRecord
+from app.modules.catalog.models import CategoryRecord, ProductRecord
 
 MAX_UNIT_PRICE_PAISE = 100_000_000
 MAX_LOW_STOCK_THRESHOLD = 100_000
@@ -271,6 +272,93 @@ def staff_product_item(
         stock_status=record.stock_status,
         image_url=_image_url(record, image_base_url),
         is_active=record.is_active,
+        created_at=record.created_at,
+        updated_at=record.updated_at,
+    )
+
+
+MAX_CATEGORY_NAME_LENGTH = 60
+MAX_CATEGORY_DESCRIPTION_LENGTH = 300
+
+
+def _validate_category_name(value: str | None) -> str | None:
+    if value is None:
+        return None
+    name = value.strip()
+    if not 1 <= len(name) <= MAX_CATEGORY_NAME_LENGTH:
+        raise ValueError("Enter a category name between 1 and 60 characters.")
+    return name
+
+
+def _validate_category_description(value: str | None) -> str | None:
+    if value is None:
+        return None
+    description = value.strip()
+    if not description:
+        return None
+    if len(description) > MAX_CATEGORY_DESCRIPTION_LENGTH:
+        raise ValueError("Keep the description to 300 characters or fewer.")
+    return description
+
+
+class CategoryCreate(BaseModel):
+    """`POST /categories` payload (06-api-contract.md §9)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    description: str | None = None
+
+    _name = field_validator("name")(_validate_category_name)
+    _description = field_validator("description")(_validate_category_description)
+
+
+class CategoryUpdate(BaseModel):
+    """`PATCH /categories/{id}` payload; at least one field is required."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = None
+    description: str | None = None
+
+    _name = field_validator("name")(_validate_category_name)
+    _description = field_validator("description")(_validate_category_description)
+
+    @model_validator(mode="after")
+    def _has_editable_field(self) -> CategoryUpdate:
+        editable = self.model_fields_set
+        if not editable:
+            raise ValueError("Provide at least one field to update.")
+        if "name" in editable and self.name is None:
+            raise ValueError("name cannot be null.")
+        return self
+
+
+class CategoryItem(BaseModel):
+    id: UUID
+    name: str
+    description: str | None
+    is_active: bool
+    product_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class CategoryEnvelope(BaseModel):
+    data: CategoryItem
+
+
+class CategoryListEnvelope(BaseModel):
+    data: list[CategoryItem]
+
+
+def category_item(record: CategoryRecord) -> CategoryItem:
+    return CategoryItem(
+        id=record.id,
+        name=record.name,
+        description=record.description,
+        is_active=record.is_active,
+        product_count=record.product_count,
         created_at=record.created_at,
         updated_at=record.updated_at,
     )

@@ -1,4 +1,4 @@
-"""Domain records and repository interface for the product catalogue.
+"""Domain records and repository interfaces for the product catalogue.
 
 The repository owns SQL and row mapping; the service owns validation, transactions and
 activity. Records are immutable snapshots so a response can be built after the write
@@ -129,6 +129,33 @@ class ProductUpdateValues:
     actor_id: UUID
 
 
+@dataclass(frozen=True, slots=True)
+class CategoryRecord:
+    """One flat category with its active-product count."""
+
+    id: UUID
+    name: str
+    description: str | None
+    is_active: bool
+    product_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class CategoryInsert:
+    name: str
+    description: str | None
+    actor_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class CategoryUpdateValues:
+    name: str
+    description: str | None
+    actor_id: UUID
+
+
 class ProductRepository(Protocol):
     """Persistence boundary used by `CatalogService` and by sales/inventory later."""
 
@@ -179,3 +206,31 @@ class ProductRepository(Protocol):
     ) -> None: ...
 
     async def lock_by_ids(self, product_ids: Sequence[UUID]) -> list[ProductRecord]: ...
+
+
+class CategoryRepository(Protocol):
+    """Persistence boundary for flat categories (09-business-rules.md §6)."""
+
+    async def list_categories(self, *, include_inactive: bool) -> list[CategoryRecord]: ...
+
+    async def get_by_id(self, category_id: UUID) -> CategoryRecord | None: ...
+
+    async def name_exists(self, name: str, *, exclude_id: UUID | None = None) -> bool: ...
+
+    async def insert_category(self, values: CategoryInsert) -> CategoryRecord | None: ...
+
+    async def update_category(
+        self,
+        category_id: UUID,
+        values: CategoryUpdateValues,
+    ) -> CategoryRecord | None: ...
+
+    async def set_active(
+        self,
+        category_id: UUID,
+        *,
+        is_active: bool,
+        actor_id: UUID,
+        expected_active: bool,
+        require_no_active_products: bool = False,
+    ) -> CategoryRecord | None: ...
