@@ -349,6 +349,7 @@ Append-only. Record actual commands and observed results, not intentions.
 | 2026-12-11 | BE-CAT-02 | Independent verification | Pass | 108/109 tests; DB semantics/service round trip; contract/redaction review; hosted SQL pending |
 | 2026-12-11 | BE-CAT-02 + BE-ADM-02 | Combined integration | Pass | API 163 tests incl local PG; web 146 tests + build; CI flags; admin+catalog routers |
 | 2026-12-11 | BE-CAT-02 | Hosted SQL Editor migrations | Pending | Apply products + inventory_movements migrations, then be_cat_02_checks.sql |
+| 2026-12-11 | BE-CAT-02 | SQL Editor compatibility fix | Pass | Removed `\echo` meta-commands from checks; local PG re-run printed `BE-CAT-02 checks passed` |
 | 2026-12-11 | BE-ADM-02 | BE-ADM-02 marked Done | Pass | Users API integrated; no migration required |
 | 2026-12-09 | — | Foundation pause | Paused | Owner instructed pause after FND-06; FND-07 remains Todo |
 | 2026-12-08 | FND-04 | Design-system QA note | Deferred | `/design-system` is signed-out reachable and must be gated/removed before production |

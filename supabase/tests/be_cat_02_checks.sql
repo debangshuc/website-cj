@@ -9,7 +9,7 @@
 
 begin;
 
-\echo '== Products and movements schema =='
+select '== Products and movements schema ==' as section;
 
 do $$
 begin
@@ -71,7 +71,7 @@ begin
 end
 $$;
 
-\echo '== Opening stock movement, reconciliation and unique SKU =='
+select '== Opening stock movement, reconciliation and unique SKU ==' as section;
 
 do $$
 declare
@@ -145,5 +145,5 @@ begin
 end
 $$;
 
-\echo 'BE-CAT-02 checks passed'
+select 'BE-CAT-02 checks passed' as result;
 rollback;
