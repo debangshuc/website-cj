@@ -1,0 +1,275 @@
+/*
+ * Retro Chibi Inventory — global styles and token mapping.
+ *
+ * Literal values live in `src/styles/tokens.css`; this file only maps those
+ * variables to Tailwind v4 utilities and defines primitive animations.
+ */
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+/*
+ * Reference note: `@theme inline` inlines the referenced expression into
+ * utilities. Avoid mapping a `@theme` name to the identical custom property
+ * (for example `--radius-sm: var(--radius-sm)`) because that is a circular
+ * reference. Radius values win over Tailwind's layered defaults because
+ * tokens.css is unlayered, so `rounded-sm` resolves to `var(--radius-sm)`.
+ */
+@theme inline {
+  --font-sans: var(--font-manrope), "Segoe UI", system-ui, sans-serif;
+
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-subtle: var(--ink-subtle);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-brand-pink: var(--brand-pink);
+  --color-overlay: var(--overlay);
+  --color-table-row-hover: var(--table-row-hover);
+
+  --color-sage-50: var(--sage-50);
+  --color-sage-100: var(--sage-100);
+  --color-sage-200: var(--sage-200);
+  --color-sage-300: var(--sage-300);
+  --color-sage-400: var(--sage-400);
+  --color-sage-500: var(--sage-500);
+  --color-sage-600: var(--sage-600);
+  --color-sage-700: var(--sage-700);
+  --color-sage-800: var(--sage-800);
+
+  --color-ochre-100: var(--ochre-100);
+  --color-ochre-600: var(--ochre-600);
+  --color-ochre-700: var(--ochre-700);
+  --color-terracotta-100: var(--terracotta-100);
+  --color-terracotta-600: var(--terracotta-600);
+  --color-slate-100: var(--slate-100);
+  --color-slate-600: var(--slate-600);
+
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-axis: var(--chart-axis);
+  --color-chart-revenue: var(--chart-revenue);
+  --color-chart-profit: var(--chart-profit);
+  --color-chart-units: var(--chart-units);
+
+  /* Shadow aliases keep the theme names distinct from the raw token names. */
+  --shadow-card: var(--shadow-1);
+  --shadow-neu-sm: var(--shadow-raised-sm);
+  --shadow-neu: var(--shadow-raised);
+  --shadow-well: var(--shadow-sunken);
+  --shadow-dialog: var(--shadow-modal);
+  --shadow-ring: var(--shadow-focus);
+
+  --text-display: var(--font-size-display);
+  --text-display--line-height: var(--line-height-display);
+  --text-display--font-weight: 700;
+  --text-h1: var(--font-size-h1);
+  --text-h1--line-height: var(--line-height-h1);
+  --text-h1--font-weight: 700;
+  --text-h2: var(--font-size-h2);
+  --text-h2--line-height: var(--line-height-h2);
+  --text-h2--font-weight: 700;
+  --text-h3: var(--font-size-h3);
+  --text-h3--line-height: var(--line-height-h3);
+  --text-h3--font-weight: 600;
+  --text-body: var(--font-size-body);
+  --text-body--line-height: var(--line-height-body);
+  --text-body-strong: var(--font-size-body);
+  --text-body-strong--line-height: var(--line-height-body);
+  --text-body-strong--font-weight: 600;
+  --text-small: var(--font-size-small);
+  --text-small--line-height: var(--line-height-small);
+  --text-caption: var(--font-size-caption);
+  --text-caption--line-height: var(--line-height-caption);
+  --text-caption--font-weight: 600;
+  --text-helper: var(--font-size-helper);
+  --text-helper--line-height: var(--line-height-helper);
+  --text-dialog-title: var(--font-size-dialog-title);
+  --text-dialog-title--line-height: var(--line-height-dialog-title);
+  --text-metric: var(--font-size-metric);
+  --text-metric--line-height: var(--line-height-metric);
+  --text-metric--font-weight: 700;
+  --text-metric-sm: var(--font-size-metric-sm);
+  --text-metric-sm--line-height: var(--line-height-metric-sm);
+  --text-metric-sm--font-weight: 700;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-manrope), "Segoe UI", system-ui, sans-serif;
+    font-size: var(--font-size-body);
+    line-height: var(--line-height-body);
+    font-weight: 400;
+  }
+
+  h1,
+  h2,
+  h3 {
+    color: var(--ink);
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-size: var(--font-size-h1);
+    line-height: var(--line-height-h1);
+    font-weight: 700;
+  }
+
+  h2 {
+    font-size: var(--font-size-h2);
+    line-height: var(--line-height-h2);
+    font-weight: 700;
+  }
+
+  h3 {
+    font-size: var(--font-size-h3);
+    line-height: var(--line-height-h3);
+    font-weight: 600;
+  }
+
+  p {
+    max-width: 72ch;
+  }
+
+  :focus-visible {
+    outline: var(--focus-ring-width) solid var(--sage-500);
+    outline-offset: var(--focus-ring-offset);
+    box-shadow: var(--shadow-focus);
+  }
+
+  ::selection {
+    background-color: var(--sage-100);
+    color: var(--ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@keyframes ds-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ds-scale-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ds-slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes ds-slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes ds-page-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ds-slide-in-top {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ds-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@layer components {
+  .auth-background {
+    background-color: var(--bg);
+    background-image: radial-gradient(circle at 50% 0%, var(--surface-raised) 0%, transparent 58%);
+  }
+
+  .ds-skeleton {
+    background-color: var(--bg-subtle);
+    background-image: linear-gradient(
+      90deg,
+      var(--bg-subtle) 0%,
+      var(--skeleton-shimmer) 50%,
+      var(--bg-subtle) 100%
+    );
+    background-size: 200% 100%;
+    animation: ds-shimmer 1.4s ease-in-out infinite;
+  }
+
+  .ds-animate-overlay[data-state="open"] {
+    animation: ds-fade-in var(--duration-modal) var(--ease-out);
+  }
+
+  .ds-animate-dialog[data-state="open"] {
+    animation: ds-scale-in var(--duration-modal) var(--ease-out);
+  }
+
+  .ds-animate-sheet[data-state="open"] {
+    animation: ds-slide-in-right var(--duration-drawer) var(--ease-out);
+  }
+
+  .ds-animate-drawer-left[data-state="open"] {
+    animation: ds-slide-in-left var(--duration-drawer) var(--ease-out);
+  }
+
+  .ds-animate-page {
+    animation: ds-page-enter var(--duration-hover) var(--ease-out);
+  }
+
+  .ds-animate-toast[data-state="open"] {
+    animation: ds-slide-in-top var(--duration-button) var(--ease-out);
+  }
+}

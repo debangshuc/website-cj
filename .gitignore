@@ -1,8 +1,55 @@
-﻿.claude/
+﻿# ---------------------------------------------------------------------------
+# Retro Chibi Inventory
+# ---------------------------------------------------------------------------
+
+# Node / Next.js
 node_modules/
+.pnpm-store/
+.next/
+out/
+.turbo/
+.vercel/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+apps/web/.env.local
+apps/api/.env
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+
+# Tests / tooling
+playwright-report/
+test-results/
+blob-report/
 *.log
-*.png
 
-/assets/
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
 
+# Local-only project documentation (specs, references, implementation plan)
+/docs/
+
+# Agent scratch files (kept local only)
 /.commandcode/

@@ -1,0 +1,27 @@
+{
+  "name": "retro-chibi-inventory",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Retro Chibi Inventory workspace",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @retro-chibi/web dev",
+    "build": "pnpm --filter @retro-chibi/web build",
+    "start": "pnpm --filter @retro-chibi/web start",
+    "lint": "pnpm --filter @retro-chibi/web lint",
+    "lint:fix": "pnpm --filter @retro-chibi/web lint:fix",
+    "typecheck": "pnpm --filter @retro-chibi/web typecheck",
+    "test": "pnpm --filter @retro-chibi/web test",
+    "test:watch": "pnpm --filter @retro-chibi/web test:watch",
+    "format": "pnpm --filter @retro-chibi/web format",
+    "format:check": "pnpm --filter @retro-chibi/web format:check",
+    "api:sync": "cd apps/api && uv sync",
+    "api:lint": "cd apps/api && uv run ruff check .",
+    "api:format": "cd apps/api && uv run ruff format --check .",
+    "api:typecheck": "cd apps/api && uv run mypy app",
+    "api:test": "cd apps/api && uv run pytest -q"
+  }
+}

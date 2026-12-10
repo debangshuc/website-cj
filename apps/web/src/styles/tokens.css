@@ -1,0 +1,164 @@
+/*
+ * Retro Chibi Inventory — design tokens.
+ *
+ * This is the only file that may contain literal colour values. Components and
+ * Tailwind utilities must reference these variables (see the `@theme inline`
+ * mapping in `src/app/globals.css`). Values come from
+ * `docs/specs/07-design-system.md`.
+ */
+
+:root {
+  /* Neutral surfaces */
+  --bg: #f3f0e8;
+  --bg-subtle: #ede9df;
+  --surface: #faf8f2;
+  --surface-raised: #fcfaf5;
+  --surface-sunken: #e9e4d8;
+
+  /* Ink */
+  --ink: #2b2721;
+  --ink-muted: #6a6459;
+  --ink-subtle: #8b8477;
+
+  /* Borders */
+  --border: #e1dbce;
+  --border-strong: #cfc7b7;
+
+  /* Brand — logo asset only. Never use for UI chrome. */
+  --brand-pink: #f3008c;
+
+  /* Sage (primary) */
+  --sage-50: #f0f4ec;
+  --sage-100: #e1ead9;
+  --sage-200: #c8d8bd;
+  --sage-300: #a8bd99;
+  --sage-400: #87a075;
+  --sage-500: #6e885d;
+  --sage-600: #5b744c;
+  --sage-700: #48603c;
+  --sage-800: #374a2e;
+
+  /* Status */
+  --ochre-100: #f7ead2;
+  --ochre-600: #9a6418;
+  /*
+   * ochre-600 on ochre-100 measures 4.19:1 with the spec palette. Warning
+   * badges and inline warnings are 12 px normal text, so an AA-safe derived
+   * shade is used for the text on tints (5.16:1). The 600 value remains the
+   * dot/border accent.
+   */
+  --ochre-700: #8a5612;
+  --terracotta-100: #f6e2db;
+  --terracotta-600: #a4472f;
+  --slate-100: #e8ecee;
+  --slate-600: #5c6a70;
+
+  /* Data visualisation */
+  --chart-grid: #e6e0d4;
+  /* Axis labels are informational text at 11 px, so they use ink-muted (AA)
+     rather than the spec's ink-subtle (3.26:1). */
+  --chart-axis: var(--ink-muted);
+  --chart-revenue: var(--sage-600);
+  --chart-profit: var(--slate-600);
+  --chart-units: var(--sage-400);
+  --chart-category-a: var(--sage-600);
+  --chart-category-b: #8a9a7b;
+  --chart-category-c: var(--ochre-600);
+  --chart-category-d: var(--terracotta-600);
+  --chart-category-e: var(--slate-600);
+  --chart-category-f: #7d6b57;
+  --table-row-hover: #f5f1e8;
+  --overlay: rgba(43, 39, 33, 0.35);
+  --skeleton-shimmer: rgba(255, 255, 255, 0.55);
+
+  /* Typography scale (size / line-height / weight) */
+  --font-size-display: 2rem;
+  --line-height-display: 2.5rem;
+  --font-size-h1: 1.625rem;
+  --line-height-h1: 2.125rem;
+  --font-size-h2: 1.25rem;
+  --line-height-h2: 1.75rem;
+  --font-size-h3: 1rem;
+  --line-height-h3: 1.5rem;
+  --font-size-body: 0.875rem;
+  --line-height-body: 1.375rem;
+  --font-size-small: 0.8125rem;
+  --line-height-small: 1.25rem;
+  --font-size-caption: 0.6875rem;
+  --line-height-caption: 1rem;
+  --font-size-helper: 0.75rem;
+  --line-height-helper: 1rem;
+  --font-size-dialog-title: 1.125rem;
+  --line-height-dialog-title: 1.625rem;
+  --font-size-metric: 1.75rem;
+  --line-height-metric: 2.125rem;
+  --font-size-metric-sm: 1.25rem;
+  --line-height-metric-sm: 1.625rem;
+
+  /* Spacing — 4 px increments only */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Breakpoints (mirrored by Tailwind's default breakpoint scale) */
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+
+  /* Radius */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-full: 999px;
+
+  /* Elevation — warm shadows, never neutral grey */
+  --shadow-1: 0 1px 2px rgba(43, 39, 33, 0.05);
+  --shadow-raised-sm: 3px 3px 8px rgba(94, 80, 55, 0.09), -3px -3px 8px rgba(255, 255, 255, 0.72);
+  --shadow-raised: 6px 6px 16px rgba(94, 80, 55, 0.1), -6px -6px 16px rgba(255, 255, 255, 0.7);
+  --shadow-sunken:
+    inset 2px 2px 5px rgba(94, 80, 55, 0.12), inset -2px -2px 5px rgba(255, 255, 255, 0.75);
+  --shadow-modal: 0 24px 60px rgba(43, 39, 33, 0.18), 0 2px 8px rgba(43, 39, 33, 0.08);
+  --shadow-focus: 0 0 0 3px rgba(110, 136, 93, 0.35);
+
+  /* Focus ring */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  /* Layout */
+  --sidebar-width: 256px;
+  --sidebar-width-collapsed: 80px;
+  --topbar-height: 72px;
+  --content-max: 1440px;
+  --gutter-desktop: 24px;
+  --gutter-tablet: 20px;
+  --gutter-mobile: 16px;
+  --page-padding-desktop: 32px;
+  --page-padding-tablet: 24px;
+  --page-padding-mobile: 16px;
+  --form-max-sheet: 640px;
+  --form-max-page: 760px;
+  --sheet-width: 560px;
+  --dialog-width-confirm: 560px;
+  --dialog-width-form: 720px;
+  --table-row-height: 52px;
+  --table-header-height: 40px;
+  --touch-target: 44px;
+  --toast-width: 360px;
+
+  /* Motion */
+  --duration-hover: 120ms;
+  --duration-button: 150ms;
+  --duration-drawer: 200ms;
+  --duration-modal: 250ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
