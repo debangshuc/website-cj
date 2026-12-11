@@ -32,14 +32,18 @@ export interface ProductRowActionsProps {
 }
 
 /**
- * Row actions that belong to FE-INV-02/FE-INV-03 are present but disabled with
- * explicit labels so the list does not pretend those flows exist yet.
+ * Row actions from 08-screens/03-inventory.md §6. View, edit, archive and
+ * restore are live; restock and adjust stay disabled until FE-INV-03. Archive
+ * and restore open their dialog on the detail route so the blocked-with-stock
+ * explanation lives in one place.
  */
 export function ProductRowActions({ product, role }: ProductRowActionsProps) {
   const router = useRouter();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const isOwner = role === "owner";
   const detailHref = `/inventory/${encodeURIComponent(product.id)}`;
+  const editHref = `${detailHref}/edit`;
+  const archived = !product.is_active;
 
   return (
     <DropdownMenu>
@@ -61,11 +65,13 @@ export function ProductRowActions({ product, role }: ProductRowActionsProps) {
           View details
         </DropdownMenuItem>
 
-        {isOwner ? (
+        {isOwner && !archived ? (
           <>
-            <DropdownMenuItem disabled icon={<Pencil aria-hidden="true" className="size-4" />}>
+            <DropdownMenuItem
+              icon={<Pencil aria-hidden="true" className="size-4" />}
+              onSelect={() => router.push(editHref)}
+            >
               Edit product
-              <SoonLabel />
             </DropdownMenuItem>
             <DropdownMenuItem disabled icon={<PackagePlus aria-hidden="true" className="size-4" />}>
               Restock
@@ -74,35 +80,33 @@ export function ProductRowActions({ product, role }: ProductRowActionsProps) {
           </>
         ) : null}
 
-        <DropdownMenuItem
-          disabled
-          icon={<SlidersHorizontal aria-hidden="true" className="size-4" />}
-        >
-          Adjust stock
-          <SoonLabel />
-        </DropdownMenuItem>
+        {!archived || product.stock_quantity > 0 ? (
+          <DropdownMenuItem
+            disabled
+            icon={<SlidersHorizontal aria-hidden="true" className="size-4" />}
+          >
+            Adjust stock
+            <SoonLabel />
+          </DropdownMenuItem>
+        ) : null}
 
         {isOwner ? (
           <>
             <DropdownMenuSeparator />
-            {product.is_active ? (
+            {archived ? (
               <DropdownMenuItem
-                disabled
+                icon={<RotateCcw aria-hidden="true" className="size-4" />}
+                onSelect={() => router.push(`${detailHref}?action=restore`)}
+              >
+                Restore
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem
                 icon={<Archive aria-hidden="true" className="size-4" />}
-                title={
-                  product.stock_quantity > 0
-                    ? "Set stock to zero before archiving"
-                    : "Archiving arrives in a later ticket"
-                }
+                onSelect={() => router.push(`${detailHref}?action=archive`)}
                 variant="destructive"
               >
                 Archive
-                <SoonLabel />
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem disabled icon={<RotateCcw aria-hidden="true" className="size-4" />}>
-                Restore
-                <SoonLabel />
               </DropdownMenuItem>
             )}
           </>

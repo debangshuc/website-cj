@@ -173,7 +173,7 @@ describe("inventory list — Owner", () => {
     );
   });
 
-  it("opens the row action menu with placeholders disabled and working view details", async () => {
+  it("opens the row action menu with live view/edit/archive actions", async () => {
     mockProfile();
     mockOwnerCategories();
     mockProducts();
@@ -185,10 +185,7 @@ describe("inventory list — Owner", () => {
     const menu = await screen.findByRole("menu");
 
     expect(within(menu).getByRole("menuitem", { name: "View details" })).toBeEnabled();
-    expect(within(menu).getByRole("menuitem", { name: /Edit product/ })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    expect(within(menu).getByRole("menuitem", { name: "Edit product" })).toBeEnabled();
     expect(within(menu).getByRole("menuitem", { name: /Restock/ })).toHaveAttribute(
       "aria-disabled",
       "true",
@@ -197,13 +194,32 @@ describe("inventory list — Owner", () => {
       "aria-disabled",
       "true",
     );
-    expect(within(menu).getByRole("menuitem", { name: /Archive/ })).toHaveAttribute(
-      "title",
-      "Set stock to zero before archiving",
+    expect(within(menu).getByRole("menuitem", { name: "Archive" })).toBeEnabled();
+
+    await user.click(within(menu).getByRole("menuitem", { name: "Edit product" }));
+    expect(routerMock.push).toHaveBeenCalledWith("/inventory/product-chibi-tote-bag/edit");
+  });
+
+  it("opens the archive dialog deep link and restores an archived row from the menu", async () => {
+    mockProfile();
+    mockOwnerCategories();
+    mockProducts(productListResponse([TOTE, ARCHIVED]));
+    const user = userEvent.setup();
+    renderPage();
+
+    const table = await findTable();
+    await user.click(within(table).getByRole("button", { name: "Actions for Chibi Tote Bag" }));
+    let menu = await screen.findByRole("menu");
+    await user.click(within(menu).getByRole("menuitem", { name: "Archive" }));
+    expect(routerMock.push).toHaveBeenCalledWith(
+      "/inventory/product-chibi-tote-bag?action=archive",
     );
 
-    await user.click(within(menu).getByRole("menuitem", { name: "View details" }));
-    expect(routerMock.push).toHaveBeenCalledWith("/inventory/product-chibi-tote-bag");
+    await user.click(within(table).getByRole("button", { name: "Actions for Retired Tee" }));
+    menu = await screen.findByRole("menu");
+    expect(within(menu).queryByRole("menuitem", { name: "Edit product" })).not.toBeInTheDocument();
+    await user.click(within(menu).getByRole("menuitem", { name: "Restore" }));
+    expect(routerMock.push).toHaveBeenCalledWith("/inventory/product-retired-tee?action=restore");
   });
 });
 

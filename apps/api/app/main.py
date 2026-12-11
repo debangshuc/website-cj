@@ -21,6 +21,11 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.modules.admin.router import router as admin_users_router
+from app.modules.admin.settings_router import (
+    meta_router,
+    payment_methods_router,
+    settings_router,
+)
 from app.modules.catalog.router import categories_router
 from app.modules.catalog.router import router as catalog_router
 from app.modules.identity.router import router as identity_router
@@ -73,7 +78,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_exception_handlers(application)
     application.include_router(health_router)
     application.include_router(identity_router)
+    application.include_router(meta_router)
     application.include_router(admin_users_router)
+    application.include_router(settings_router)
+    application.include_router(payment_methods_router)
     application.include_router(catalog_router)
     application.include_router(categories_router)
     application.include_router(inventory_router)

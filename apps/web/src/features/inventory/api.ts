@@ -1,7 +1,18 @@
 import type { ApiClient } from "@/lib/api";
-import type { InventoryQuery, ProductListResponse } from "./types";
+import type {
+  InventoryQuery,
+  Product,
+  ProductCreateInput,
+  ProductListResponse,
+  ProductUpdateInput,
+  SkuSuggestion,
+} from "./types";
 
 const PRODUCTS_PATH = "/products";
+
+function productPath(id: string): string {
+  return `${PRODUCTS_PATH}/${encodeURIComponent(id)}`;
+}
 
 export interface InventoryCategoryOption {
   id: string;
@@ -76,4 +87,49 @@ export function listProducts(api: ApiClient, query: InventoryQuery): Promise<Pro
   return api.request<ProductListResponse>(`${PRODUCTS_PATH}?${toSearchParams(query).toString()}`, {
     returnEnvelope: true,
   });
+}
+
+/** Detail is reachable for archived products too (06-api-contract.md §8). */
+export function getProduct(api: ApiClient, id: string): Promise<Product> {
+  return api.request<Product>(productPath(id));
+}
+
+export function createProduct(api: ApiClient, input: ProductCreateInput): Promise<Product> {
+  return api.request<Product>(PRODUCTS_PATH, { method: "POST", body: input });
+}
+
+export function updateProduct(
+  api: ApiClient,
+  id: string,
+  input: ProductUpdateInput,
+): Promise<Product> {
+  return api.request<Product>(productPath(id), { method: "PATCH", body: input });
+}
+
+export function archiveProduct(api: ApiClient, id: string): Promise<Product> {
+  return api.request<Product>(`${productPath(id)}/archive`, { method: "POST" });
+}
+
+export function restoreProduct(api: ApiClient, id: string): Promise<Product> {
+  return api.request<Product>(`${productPath(id)}/restore`, { method: "POST" });
+}
+
+export function fetchSkuSuggestion(api: ApiClient): Promise<SkuSuggestion> {
+  return api.request<SkuSuggestion>(`${PRODUCTS_PATH}/sku-suggestion`);
+}
+
+/** `multipart/form-data`; the shared client leaves the boundary to the browser. */
+export function uploadProductImage(
+  api: ApiClient,
+  id: string,
+  file: File | Blob,
+): Promise<Product> {
+  const body = new FormData();
+  body.append("file", file, file instanceof File ? file.name : "product.webp");
+
+  return api.request<Product>(`${productPath(id)}/image`, { method: "POST", body });
+}
+
+export async function removeProductImage(api: ApiClient, id: string): Promise<void> {
+  await api.request<void>(`${productPath(id)}/image`, { method: "DELETE" });
 }

@@ -43,6 +43,9 @@ class FakeStorageAdapter:
     async def usage_bytes(self) -> int:
         return sum(len(payload) for payload in self.objects.values()) + self.extra_bytes
 
+    async def object_count(self) -> int:
+        return len(self.objects)
+
     async def object_size(self, path: str) -> int | None:
         payload = self.objects.get(path)
         return len(payload) if payload is not None else None

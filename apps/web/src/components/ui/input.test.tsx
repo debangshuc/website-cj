@@ -26,6 +26,34 @@ describe("Input", () => {
     expect(input.getAttribute("aria-describedby")).toContain(error.id);
   });
 
+  it("merges a caller aria-describedby with the generated hint id", () => {
+    render(
+      <Input aria-describedby="product-margin-hint" hint="Margin: 54.9%" label="Selling price" />,
+    );
+
+    const input = screen.getByLabelText(/Selling price/);
+    const hint = screen.getByText("Margin: 54.9%");
+    const ids = input.getAttribute("aria-describedby")?.split(" ") ?? [];
+
+    expect(ids).toEqual(expect.arrayContaining(["product-margin-hint", hint.id]));
+  });
+
+  it("merges a caller aria-describedby with the generated error id", () => {
+    render(
+      <Input
+        aria-describedby="product-margin-hint"
+        error="Enter a purchase price."
+        label="Purchase price"
+      />,
+    );
+
+    const input = screen.getByLabelText(/Purchase price/);
+    const error = screen.getByRole("alert");
+    const ids = input.getAttribute("aria-describedby")?.split(" ") ?? [];
+
+    expect(ids).toEqual(expect.arrayContaining(["product-margin-hint", error.id]));
+  });
+
   it("marks required fields in text, not only colour", () => {
     render(<Input label="Product name" required />);
 

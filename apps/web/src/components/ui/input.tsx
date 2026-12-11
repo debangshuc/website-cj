@@ -28,6 +28,7 @@ export function Input({
   className,
   id,
   required,
+  "aria-describedby": externalDescribedBy,
   ...props
 }: InputProps) {
   const generatedId = useId();
@@ -35,7 +36,6 @@ export function Input({
   const hintId = `${inputId}-hint`;
   const errorId = `${inputId}-error`;
   const describedBy = error ? errorId : hint ? hintId : undefined;
-  const externalDescribedBy = props["aria-describedby"];
   const ariaDescribedBy = [externalDescribedBy, describedBy].filter(Boolean).join(" ") || undefined;
 
   return (

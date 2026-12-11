@@ -48,12 +48,12 @@ describe("Button", () => {
   it("supports asChild for link-styled navigation", () => {
     render(
       <Button asChild variant="link">
-        <a href="/inventory">Back to inventory</a>
+        <a href="/design-system">Open design system</a>
       </Button>,
     );
 
-    const link = screen.getByRole("link", { name: "Back to inventory" });
-    expect(link).toHaveAttribute("href", "/inventory");
+    const link = screen.getByRole("link", { name: "Open design system" });
+    expect(link).toHaveAttribute("href", "/design-system");
     expect(link).toHaveAttribute("data-variant", "link");
   });
 });

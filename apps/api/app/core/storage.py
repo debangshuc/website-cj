@@ -42,6 +42,8 @@ class StorageAdapter(Protocol):
 
     async def usage_bytes(self) -> int: ...
 
+    async def object_count(self) -> int: ...
+
     async def object_size(self, path: str) -> int | None: ...
 
 
@@ -195,10 +197,12 @@ class HttpSupabaseStorage:
             raise StorageError(502, "Supabase Storage returned an invalid listing.")
         return [cast(dict[str, Any], item) for item in payload if isinstance(item, dict)]
 
-    async def _usage_for_prefix(self, prefix: str, *, depth: int = 0) -> int:
+    async def _scan_prefix(self, prefix: str, *, depth: int = 0) -> tuple[int, int]:
+        """Return (bytes, object count) for every file under `prefix`."""
         if depth > _MAX_FOLDER_DEPTH:
-            return 0
+            return 0, 0
         total = 0
+        count = 0
         offset = 0
         while True:
             entries = await self._list_objects(prefix, offset=offset)
@@ -209,17 +213,29 @@ class HttpSupabaseStorage:
                 name = entry.get("name")
                 if size is not None:
                     total += size
+                    count += 1
                 elif entry.get("id") is None and isinstance(name, str) and name:
                     child = f"{prefix}/{name}" if prefix else name
-                    total += await self._usage_for_prefix(child, depth=depth + 1)
+                    child_bytes, child_count = await self._scan_prefix(
+                        child,
+                        depth=depth + 1,
+                    )
+                    total += child_bytes
+                    count += child_count
             if len(entries) < _LIST_PAGE_SIZE:
                 break
             offset += _LIST_PAGE_SIZE
-        return total
+        return total, count
 
     async def usage_bytes(self) -> int:
         """Total bytes used by every object in the bucket, including branding."""
-        return await self._usage_for_prefix("")
+        total, _ = await self._scan_prefix("")
+        return total
+
+    async def object_count(self) -> int:
+        """Number of stored objects in the bucket, including branding."""
+        _, count = await self._scan_prefix("")
+        return count
 
     async def object_size(self, path: str) -> int | None:
         """Size of one object, or ``None`` when it does not exist."""
