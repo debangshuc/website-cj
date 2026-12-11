@@ -116,6 +116,10 @@ class SqlInventoryRepository:
         return await self._products.get_by_id(product_id)
 
     async def insert_movement(self, values: MovementInsert) -> MovementRecord:
+        # Use clock_timestamp() instead of the column default now(): now() is the
+        # transaction start time, so under concurrent stock changes two movements
+        # can be stored out of application order. Movements are inserted while the
+        # product row lock is held, so statement time matches ledger order.
         result = await self._session.execute(
             text(
                 """
@@ -129,7 +133,8 @@ class SqlInventoryRepository:
                   note,
                   sale_id,
                   created_by,
-                  created_by_name
+                  created_by_name,
+                  created_at
                 )
                 values (
                   :product_id,
@@ -141,7 +146,8 @@ class SqlInventoryRepository:
                   :note,
                   :sale_id,
                   :actor_id,
-                  :actor_name
+                  :actor_name,
+                  clock_timestamp()
                 )
                 returning id, created_at
                 """
