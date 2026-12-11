@@ -107,11 +107,24 @@ start_db() {
     echo "PostgreSQL is already running (${PGHOST}:${PGPORT})"
   else
     echo "==> starting PostgreSQL on ${PGHOST}:${PGPORT}"
-    "${PG_CTL}" \
+    # Debian/Ubuntu builds default the Unix socket directory to
+    # /var/run/postgresql, which is owned by the postgres system user and is not
+    # writable by the CI runner. Keep sockets inside the disposable data
+    # directory so the server can create its socket and lock file.
+    if ! "${PG_CTL}" \
       --pgdata "${PGDATA}" \
       --log "${PGDATA}/server.log" \
-      --options "-p ${PGPORT} -h ${PGHOST}" \
-      --wait start >>"${PGDATA}/pg_ctl.log" 2>&1 </dev/null
+      --options "-p ${PGPORT} -h ${PGHOST} -k ${PGDATA}" \
+      --wait start >>"${PGDATA}/pg_ctl.log" 2>&1 </dev/null; then
+      echo "PostgreSQL failed to start; see logs below." >&2
+      echo "--- ${PGDATA}/pg_ctl.log ---" >&2
+      sed -n '1,120p' "${PGDATA}/pg_ctl.log" >&2 || true
+      if [ -s "${PGDATA}/server.log" ]; then
+        echo "--- ${PGDATA}/server.log ---" >&2
+        sed -n '1,120p' "${PGDATA}/server.log" >&2 || true
+      fi
+      exit 1
+    fi
   fi
 
   local attempt=0
