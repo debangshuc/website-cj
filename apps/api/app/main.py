@@ -25,6 +25,7 @@ from app.modules.catalog.router import categories_router
 from app.modules.catalog.router import router as catalog_router
 from app.modules.identity.router import router as identity_router
 from app.modules.inventory.router import router as inventory_router
+from app.modules.sales.router import router as sales_router
 
 CORS_ALLOW_METHODS = ["GET", "POST", "PATCH", "DELETE", "OPTIONS"]
 CORS_ALLOW_HEADERS = ["Authorization", "Content-Type", "Accept", "X-Request-ID"]
@@ -76,6 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(catalog_router)
     application.include_router(categories_router)
     application.include_router(inventory_router)
+    application.include_router(sales_router)
 
     return application
 

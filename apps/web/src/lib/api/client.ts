@@ -73,6 +73,11 @@ export interface ApiRequestOptions extends Omit<RequestInit, "body" | "headers">
   /** Set false when the caller wants to handle a dead session itself. */
   handleSessionExpiry?: boolean;
   requestId?: string;
+  /**
+   * Return the whole JSON body instead of unwrapping `data`. List endpoints
+   * place `meta` and `summary` beside `data`, so inventory needs both.
+   */
+  returnEnvelope?: boolean;
 }
 
 const FALLBACK_MESSAGES: Record<number, string> = {
@@ -211,6 +216,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       headers: rawHeaders,
       handleSessionExpiry = true,
       requestId: explicitRequestId,
+      returnEnvelope = false,
       method = "GET",
       signal,
     } = requestOptions;
@@ -308,6 +314,10 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         message: "The server returned an unexpected response. Try again.",
         requestId,
       });
+    }
+
+    if (returnEnvelope) {
+      return parsed as T;
     }
 
     if (typeof parsed === "object" && parsed !== null && "data" in parsed) {

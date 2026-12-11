@@ -10,10 +10,10 @@
 > Update this file as part of every ticket.
 
 **Last updated:** 2026-12-11
-**Current phase:** Phase 1 — Catalog & inventory (paused)
-**Current focus:** Paused after FE-CAT-01/BE-CAT-03; both Done
-**Next up:** FE-INV-01 + BE-SAL-01 on resume
-**Application code:** categories UI + product images integrated
+**Current phase:** Phase 1/2 — inventory UI + sales backend
+**Current focus:** FE-INV-01 Done; BE-SAL-01 Review pending hosted sales migration; next pair FE-INV-02 + BE-ADM-01
+**Next up:** BE-SAL-02/FE-SAL-01 after sales migration sign-off
+**Application code:** inventory list + sale create integrated
 **Plan:** local-only `docs/implementation-plan.md` (intentionally not versioned)
 **Specs:** local-only `docs/specs/README.md` (intentionally not versioned)
 
@@ -102,10 +102,10 @@ Status values: `Todo`, `In progress`, `Blocked`, `Review`, `Done`.
 | BE-CAT-03 | Product images backend | BE | Done | BE-CAT-02 | subagent BE-CAT-03 | 2026-12-11 | code+local verified; hosted bucket public-read policy confirmed |
 | BE-INV-01 | Stock backend | BE | Done | BE-CAT-02 | subagent BE-INV-01 | 2026-12-11 | independently verified; 185 tests + DB 188; integrated |
 | FE-CAT-01 | Categories page | FE | Done | FND-07, BE-CAT-01 | subagent FE-CAT-01 | 2026-12-11 | independently verified; 167 tests; browser visual to QA-03 |
-| FE-INV-01 | Inventory list | FE | Todo | FND-07, BE-CAT-02 | — | — | — |
+| FE-INV-01 | Inventory list | FE | Done | FND-07, BE-CAT-02 | subagent FE-INV-01 | 2026-12-11 | independently verified; 213 tests; browser visual to QA-03 |
 | FE-INV-02 | Product detail & form | FE | Todo | FND-07, BE-CAT-02, BE-CAT-03 | — | — | — |
 | FE-INV-03 | Stock operations & history | FE | Todo | FE-INV-02, BE-INV-01 | — | — | — |
-| BE-SAL-01 | Create sale backend | BE | Todo | BE-CAT-02, BE-INV-01 | — | — | — |
+| BE-SAL-01 | Create sale backend | BE | Review | BE-CAT-02, BE-INV-01 | subagent BE-SAL-01 | 2026-12-11 | code+local verified; hosted sales migration pending |
 | BE-SAL-02 | Sales read & detail backend | BE | Todo | BE-SAL-01 | — | — | — |
 | BE-SAL-03 | Void sale backend | BE | Todo | BE-SAL-01, BE-SAL-02 | — | — | — |
 | FE-SAL-01 | Sales list | FE | Todo | FND-07, BE-SAL-02 | — | — | — |
@@ -363,6 +363,11 @@ Append-only. Record actual commands and observed results, not intentions.
 | 2026-12-11 | BE-CAT-03 | Hosted bucket sign-off | Pending | Run product_images_bucket.sql + verify_product_images_bucket.sql in new project |
 | 2026-12-11 | BE-CAT-03 | Hosted bucket sign-off | Pass | Owner confirmed `product_images_public_read` SELECT policy for anon/authenticated; no write policy; DO checks passed |
 | 2026-12-11 | BE-CAT-03 | BE-CAT-03 marked Done | Pass | Code, local checks and hosted bucket verified |
+| 2026-12-11 | BE-SAL-01 | Implementer verification | Pass | 269 tests + DB 277; idempotency/oversell/concurrency/snapshots/redaction |
+| 2026-12-11 | BE-SAL-01 | Independent verification | Pass (hosted pending) | 269/277 tests; DB concurrency/rollback/snapshots; hosted migration pending |
+| 2026-12-11 | FE-INV-01 | Independent verification | Pass (browser gap) | 213 tests; filters/role/actions/states/axe; 4-width visual to QA-03 |
+| 2026-12-11 | FE-INV-01 + BE-SAL-01 | Combined integration | Pass | Web 213 tests + build; API 277 tests; sales checks + reconcile 0 |
+| 2026-12-11 | BE-SAL-01 | Hosted sales migration | Pending | Run 20261211140000_sales.sql then be_sal_01_checks.sql |
 | 2026-12-11 | FE-CAT-01 | Implementer verification | Pass | 167 tests; categories flows/states/guard/dialogs; build |
 | 2026-12-11 | FE-CAT-01 | Independent verification | Pass (browser gap) | 167 tests; categories/role/focus/axe; 360–1440 visual deferred to QA-03 |
 | 2026-12-11 | FE-CAT-01 | Integration | Pass | 167 web tests + build; categories page merged |
@@ -422,6 +427,8 @@ Append-only summaries of meaningful changes.
 - BE-INV-01 adds no migration; movement history `sale_code` stays null until BE-SAL-02.
 - BE-CAT-03 risks: raw source cap is 10 MB, processed cap 1 MB; no transport-level body limit or per-user upload rate limit yet; public bucket read also permits object listing; concurrent replaces can orphan an object. Hosted bucket public-read policy verified; no write policy.
 - FE-CAT-01 browser visual/contrast evidence at 360/768/1024/1440 remains deferred to QA-03; jsdom axe disables color-contrast.
+- FE-INV-01 gaps: `/inventory/new` and `/inventory/[id]` are 404 until FE-INV-02; Export CSV disabled until BE-ADM-03; Staff category filter incomplete until BE-ADM-01 `/meta`; invalid category UUID produces generic error; list filter history uses replace.
+- BE-SAL-01 risks: sale-code sequence gaps after rollback; server-side phone validation is trim/≤20 only; narrow same-reference concurrency race can surface stock/archive errors instead of idempotency conflict.
 
 ---
 

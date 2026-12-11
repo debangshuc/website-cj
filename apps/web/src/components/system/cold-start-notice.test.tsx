@@ -5,7 +5,7 @@ import {
   COLD_START_TIMEOUT_MS,
   COLD_START_WAKE_MS,
   ColdStartNotice,
-} from "./components/cold-start-notice";
+} from "./cold-start-notice";
 
 afterEach(() => {
   vi.useRealTimers();

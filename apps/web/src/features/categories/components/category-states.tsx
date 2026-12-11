@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { requestIdForError } from "../errors";
-import { ColdStartNotice } from "./cold-start-notice";
+import { ColdStartNotice } from "@/components/system/cold-start-notice";
 
 export function CategoriesLoadingState({
   onRetry,

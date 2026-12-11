@@ -203,6 +203,24 @@ describe("createApiClient", () => {
     await expect(client.request("/me", { method: "DELETE" })).resolves.toBeUndefined();
   });
 
+  it("can return the full envelope for list endpoints", async () => {
+    const envelope = {
+      data: [{ id: "product-1" }],
+      meta: { page: 1, page_size: 25, total: 1, total_pages: 1 },
+      summary: { total_products: 1, low_stock: 0, out_of_stock: 0 },
+    };
+
+    server.use(http.get(`${API_BASE}/products`, () => HttpResponse.json(envelope)));
+
+    const client = createApiClient({
+      baseUrl: API_BASE,
+      getAccessToken: async () => "access-token-1",
+    });
+
+    await expect(client.request("/products", { returnEnvelope: true })).resolves.toEqual(envelope);
+    await expect(client.request("/products")).resolves.toEqual(envelope.data);
+  });
+
   it("wraps a network failure in the standard error shape", async () => {
     const client = createApiClient({
       baseUrl: API_BASE,
