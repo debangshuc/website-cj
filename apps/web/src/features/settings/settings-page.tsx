@@ -40,6 +40,7 @@ import { PaymentsSection } from "./components/payments-section";
 import { PlaceholderSection } from "./components/placeholder-section";
 import { ReceiptSection } from "./components/receipt-section";
 import { SettingsErrorState, SettingsLoadingState } from "./components/settings-states";
+import { UsersSection } from "./components/users-section";
 
 interface ToastMessage {
   id: number;
@@ -96,14 +97,7 @@ function SectionContent({
   onDirtyChange,
 }: SectionContentProps) {
   if (tab === "users") {
-    return (
-      <PlaceholderSection
-        description="Invite people, change roles and deactivate accounts without touching passwords."
-        next="The Users tab will list your team, send invites and enforce the last-owner rule."
-        ticket="FE-SET-02"
-        title="Users"
-      />
-    );
+    return <UsersSection notify={notify} />;
   }
 
   if (tab === "data") {

@@ -20,7 +20,8 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from typing import cast
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
@@ -28,22 +29,40 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.activity import ActivityEntry, ActivityWriter, SqlActivityWriter
 from app.core.auth import CurrentUser
+from app.core.dates import (
+    MAX_DATE_RANGE_DAYS,
+    inclusive_day_count,
+    ist_day_end_exclusive,
+    ist_day_start,
+    ist_today,
+)
 from app.core.errors import ApiError
 from app.core.permissions import require_permission
 from app.modules.catalog.models import ProductRecord
 from app.modules.inventory.models import InventoryRepository, MovementInsert
 from app.modules.sales.models import (
     PaymentMethodRecord,
+    SaleFilters,
     SaleInsert,
     SaleItemInsert,
     SaleItemRecord,
+    SaleListResult,
     SaleRecord,
+    SaleSort,
     SalesRepository,
+    SaleStatus,
 )
-from app.modules.sales.schemas import MAX_SALE_ITEMS, SaleCreate
+from app.modules.sales.schemas import MAX_SALE_ITEMS, MAX_SEARCH_LENGTH, SaleCreate
 
 MAX_SALE_TOTAL_PAISE = 1_000_000_000_000
 FUTURE_SALE_TOLERANCE = timedelta(minutes=5)
+DEFAULT_SALES_RANGE_DAYS = 30
+MAX_SALES_PAGE_SIZE = 100
+
+_VALID_STATUS_FILTERS: frozenset[str] = frozenset({"all", "completed", "void"})
+_VALID_SALE_SORTS: frozenset[str] = frozenset(
+    {"sold_at_desc", "sold_at_asc", "total_desc", "profit_desc"}
+)
 
 
 def utcnow() -> datetime:
@@ -84,6 +103,44 @@ class SalesService:
         except Exception:
             await self._session.rollback()
             raise
+
+    async def list_sales(
+        self,
+        user: CurrentUser,
+        *,
+        q: str | None,
+        from_date: date | None,
+        to_date: date | None,
+        payment_method_id: UUID | None,
+        status: str,
+        product_id: UUID | None,
+        sort: str,
+        page: int,
+        page_size: int,
+    ) -> SaleListResult:
+        """Filtered, sorted and paginated sales for the current role."""
+        require_permission(user, "sales.view")
+        filters = _build_filters(
+            user,
+            q=q,
+            from_date=from_date,
+            to_date=to_date,
+            payment_method_id=payment_method_id,
+            status=status,
+            product_id=product_id,
+            sort=sort,
+            page=page,
+            page_size=page_size,
+        )
+        return await self._repository.list_sales(filters)
+
+    async def get_sale(self, user: CurrentUser, sale_id: UUID) -> SaleRecord:
+        """One sale with items and audit fields; serialization handles redaction."""
+        require_permission(user, "sales.view")
+        sale = await self._repository.get_by_id(sale_id)
+        if sale is None:
+            raise ApiError("NOT_FOUND", "Sale not found.")
+        return sale
 
     async def create_sale(self, user: CurrentUser, payload: SaleCreate) -> CreatedSale:
         """Record a sale or replay the stored one for a repeated `client_reference`."""
@@ -262,6 +319,71 @@ class SalesService:
                 details={"items": insufficient},
             )
         return products
+
+
+def _build_filters(
+    user: CurrentUser,
+    *,
+    q: str | None,
+    from_date: date | None,
+    to_date: date | None,
+    payment_method_id: UUID | None,
+    status: str,
+    product_id: UUID | None,
+    sort: str,
+    page: int,
+    page_size: int,
+) -> SaleFilters:
+    """Validate `GET /sales` query params and resolve the IST date range."""
+    search = q.strip() if q is not None else None
+    if search == "":
+        search = None
+    if search is not None and len(search) > MAX_SEARCH_LENGTH:
+        raise ApiError("VALIDATION_ERROR", "Search is too long.")
+
+    today = ist_today(utcnow())
+    resolved_to = to_date if to_date is not None else today
+    resolved_from = (
+        from_date
+        if from_date is not None
+        else resolved_to - timedelta(days=DEFAULT_SALES_RANGE_DAYS - 1)
+    )
+    if resolved_from > resolved_to:
+        raise ApiError("INVALID_FILTER", "Choose a valid date range.")
+    if inclusive_day_count(resolved_from, resolved_to) > MAX_DATE_RANGE_DAYS:
+        raise ApiError("RANGE_TOO_LARGE", "Choose a range of 731 days or fewer.")
+
+    normalized_status = status.strip().lower()
+    if normalized_status not in _VALID_STATUS_FILTERS:
+        raise ApiError("INVALID_FILTER", "Unsupported status filter.")
+
+    if sort not in _VALID_SALE_SORTS:
+        raise ApiError("INVALID_SORT", "Unsupported sort value.")
+    if sort == "profit_desc" and not user.is_owner:
+        raise ApiError("INVALID_SORT", "Unsupported sort value.")
+
+    if page < 1:
+        raise ApiError("VALIDATION_ERROR", "Page must be 1 or greater.")
+    if not 1 <= page_size <= MAX_SALES_PAGE_SIZE:
+        raise ApiError(
+            "VALIDATION_ERROR",
+            f"Choose a page size between 1 and {MAX_SALES_PAGE_SIZE}.",
+        )
+
+    status_filter: SaleStatus | None = (
+        None if normalized_status == "all" else cast(SaleStatus, normalized_status)
+    )
+    return SaleFilters(
+        search=search,
+        start_utc=ist_day_start(resolved_from),
+        end_utc=ist_day_end_exclusive(resolved_to),
+        payment_method_id=payment_method_id,
+        status=status_filter,
+        product_id=product_id,
+        sort=cast(SaleSort, sort),
+        page=page,
+        page_size=page_size,
+    )
 
 
 def _validate_unique_products(payload: SaleCreate) -> None:

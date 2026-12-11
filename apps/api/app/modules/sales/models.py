@@ -16,6 +16,7 @@ from uuid import UUID
 from app.modules.catalog.models import ProductRecord
 
 SaleStatus = Literal["completed", "void"]
+SaleSort = Literal["sold_at_desc", "sold_at_asc", "total_desc", "profit_desc"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +74,58 @@ class SaleRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class SaleListItemRecord:
+    """One row of `GET /sales` plus its line/unit counts (06-api-contract.md §10)."""
+
+    id: UUID
+    sale_code: str
+    sold_at: datetime
+    customer_name: str | None
+    customer_phone: str | None
+    items_count: int
+    units_count: int
+    payment_method_name: str
+    total_paise: int
+    gross_profit_paise: int
+    status: SaleStatus
+    created_by_name: str
+
+
+@dataclass(frozen=True, slots=True)
+class SaleSummaryRecord:
+    """Summary over the filtered range; voided sales never contribute."""
+
+    sales_count: int
+    units_count: int
+    revenue_paise: int
+    gross_profit_paise: int
+
+
+@dataclass(frozen=True, slots=True)
+class SaleFilters:
+    """Normalised `GET /sales` query; the service validates and maps query params."""
+
+    search: str | None
+    start_utc: datetime
+    end_utc: datetime
+    payment_method_id: UUID | None
+    status: SaleStatus | None
+    product_id: UUID | None
+    sort: SaleSort
+    page: int
+    page_size: int
+
+
+@dataclass(frozen=True, slots=True)
+class SaleListResult:
+    """One page of sales plus the total and the range summary."""
+
+    items: Sequence[SaleListItemRecord]
+    total: int
+    summary: SaleSummaryRecord
+
+
+@dataclass(frozen=True, slots=True)
 class SaleInsert:
     """Values for the `sales` row, excluding generated ids and audit timestamps."""
 
@@ -111,6 +164,10 @@ class SalesRepository(Protocol):
     """Persistence boundary used by `SalesService`."""
 
     async def get_payment_method(self, payment_method_id: UUID) -> PaymentMethodRecord | None: ...
+
+    async def get_by_id(self, sale_id: UUID) -> SaleRecord | None: ...
+
+    async def list_sales(self, filters: SaleFilters) -> SaleListResult: ...
 
     async def lock_products(self, product_ids: Sequence[UUID]) -> list[ProductRecord]: ...
 

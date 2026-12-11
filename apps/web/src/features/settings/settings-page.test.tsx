@@ -10,6 +10,7 @@ import { server } from "@/test/msw/server";
 import { navigationMockState, routerMock } from "@/test/next-navigation";
 import { renderWithAuth } from "@/test/render-with-auth";
 import { cloneSettings } from "@/test/settings-fixtures";
+import { cloneUsers } from "@/test/users-fixtures";
 import { SettingsPage } from "./settings-page";
 import type { BusinessSettingsInput, SettingsSnapshot } from "./types";
 
@@ -32,6 +33,7 @@ const RECEIPT_URL = `${SETTINGS_URL}/receipt`;
 const ALERTS_URL = `${SETTINGS_URL}/alerts`;
 const LOGO_URL = `${SETTINGS_URL}/logo`;
 const PAYMENT_METHODS_URL = `${API_BASE}/payment-methods`;
+const USERS_URL = `${API_BASE}/users`;
 
 let settings: SettingsSnapshot;
 
@@ -74,6 +76,7 @@ beforeEach(() => {
   window.localStorage.clear();
   mockProfile();
   serveSettings();
+  server.use(http.get(USERS_URL, () => HttpResponse.json({ data: cloneUsers() })));
 });
 
 describe("settings shell", () => {
@@ -193,14 +196,16 @@ describe("settings shell", () => {
     await openBusiness();
   });
 
-  it("shows clear placeholders for the Users and Data tabs", async () => {
+  it("shows the users tab and keeps the Data placeholder", async () => {
     renderPage();
     await openBusiness();
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("tab", { name: "Users" }));
     expect(await screen.findByRole("heading", { name: "Users" })).toBeInTheDocument();
-    expect(screen.getByText("Planned in FE-SET-02.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Invite user" })).toBeInTheDocument();
+    expect((await screen.findAllByText("Retro Chibi Owner")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Planned in FE-SET-02.")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: "Data" }));
     expect(await screen.findByRole("heading", { name: "Data and exports" })).toBeInTheDocument();

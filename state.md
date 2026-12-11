@@ -10,10 +10,10 @@
 > Update this file as part of every ticket.
 
 **Last updated:** 2026-12-11
-**Current phase:** Phase 1/2/4 — stock, settings, sales read
-**Current focus:** FE-INV-03 + FE-SET-01 Done; next pair BE-SAL-02 + FE-SET-02
-**Next up:** FE-SAL-01 + FE-SET-03 after this pair
-**Application code:** stock/settings UI integrated; sales read backend + users UI next
+**Current phase:** Phase 2 — sales UI + void backend
+**Current focus:** BE-SAL-02 + FE-SET-02 Done; next pair FE-SAL-01 + BE-SAL-03
+**Next up:** FE-SAL-03 + BE-ADM-03 after this pair
+**Application code:** sales read backend + users UI integrated
 **Plan:** local-only `docs/implementation-plan.md` (intentionally not versioned)
 **Specs:** local-only `docs/specs/README.md` (intentionally not versioned)
 
@@ -106,7 +106,7 @@ Status values: `Todo`, `In progress`, `Blocked`, `Review`, `Done`.
 | FE-INV-02 | Product detail & form | FE | Done | FND-07, BE-CAT-02, BE-CAT-03 | subagent FE-INV-02 | 2026-12-11 | independently verified; 266 tests; aria-describedby fixed; browser visual to QA-03 |
 | FE-INV-03 | Stock operations & history | FE | Done | FE-INV-02, BE-INV-01 | subagent FE-INV-03 | 2026-12-11 | independently verified; 288 tests; browser visual to QA-03 |
 | BE-SAL-01 | Create sale backend | BE | Done | BE-CAT-02, BE-INV-01 | subagent BE-SAL-01 | 2026-12-11 | code+local verified; hosted sales migration/checks passed |
-| BE-SAL-02 | Sales read & detail backend | BE | Todo | BE-SAL-01 | — | — | — |
+| BE-SAL-02 | Sales read & detail backend | BE | Done | BE-SAL-01 | subagent BE-SAL-02 | 2026-12-11 | independently verified; 335 tests + DB 345; integrated |
 | BE-SAL-03 | Void sale backend | BE | Todo | BE-SAL-01, BE-SAL-02 | — | — | — |
 | FE-SAL-01 | Sales list | FE | Todo | FND-07, BE-SAL-02 | — | — | — |
 | FE-SAL-02 | Record sale | FE | Todo | FND-07, BE-SAL-01, BE-CAT-02 | — | — | — |
@@ -121,7 +121,7 @@ Status values: `Todo`, `In progress`, `Blocked`, `Review`, `Done`.
 | BE-ADM-02 | Users backend | BE | Done | FND-03, FND-05 | subagent BE-ADM-02 | 2026-12-11 | independently verified; 118 tests; integrated |
 | BE-ADM-03 | CSV exports backend | BE | Todo | BE-CAT-02, BE-SAL-02 | — | — | — |
 | FE-SET-01 | Settings core | FE | Done | FND-07, BE-ADM-01 | subagent FE-SET-01 | 2026-12-11 | independently verified; 305 tests; browser visual to QA-03 |
-| FE-SET-02 | Users management UI | FE | Todo | FND-07, BE-ADM-02 | — | — | — |
+| FE-SET-02 | Users management UI | FE | Done | FND-07, BE-ADM-02 | subagent FE-SET-02 | 2026-12-11 | independently verified; 347 tests; integrated |
 | FE-SET-03 | Data, exports & storage | FE | Todo | FND-07, BE-ADM-01, BE-ADM-03 | — | — | — |
 | QA-01 | Demo seed | DATA/QA | Todo | all backend data tickets | — | — | — |
 | QA-02 | Critical E2E flows | QA | Todo | all FE + BE | — | — | — |
@@ -380,6 +380,9 @@ Append-only. Record actual commands and observed results, not intentions.
 | 2026-12-11 | FE-SET-01 | Independent verification | Pass (browser gap) | 305 tests; settings/payments/logo/receipt/alerts/guard/axe |
 | 2026-12-11 | FE-INV-03 + FE-SET-01 | Combined integration | Pass | 327 web tests with capped workers; build green |
 | 2026-12-11 | — | Vitest resource note (update) | Observed | Full combined suite passes 327 tests with `--maxWorkers=2` |
+| 2026-12-11 | BE-SAL-02 | Independent verification | Pass | 335/345 tests; IST boundaries/search/filters/summary/void/redaction |
+| 2026-12-11 | FE-SET-02 | Independent verification | Pass (browser gap) | 347 tests; users flows/guard/errors/throttle/axe |
+| 2026-12-11 | BE-SAL-02 + FE-SET-02 | Combined integration | Pass | API 345 tests; web 347 tests with capped workers; builds green |
 | 2026-12-11 | FE-CAT-01 | Implementer verification | Pass | 167 tests; categories flows/states/guard/dialogs; build |
 | 2026-12-11 | FE-CAT-01 | Independent verification | Pass (browser gap) | 167 tests; categories/role/focus/axe; 360–1440 visual deferred to QA-03 |
 | 2026-12-11 | FE-CAT-01 | Integration | Pass | 167 web tests + build; categories page merged |
@@ -446,6 +449,8 @@ Append-only summaries of meaningful changes.
 - Vitest on this machine is resource-sensitive: use `--maxWorkers=2` for full runs; default workers can time out.
 - FE-INV-03 gaps: sales history awaiting BE-SAL-02; archived-with-stock Adjust UI can hit server PRODUCT_ARCHIVED; reconciliation warning checks page 1 only.
 - FE-SET-01 gaps: `?tab=` is read on mount only; payment reorder is sequential (partial failure possible); login copy/dashboard alert wiring pending; browser visual to QA-03.
+- BE-SAL-02 gaps: sales list enforces 731-day max (contract doesn't state it); detail lines ordered by product_id; product-filter summary counts all units on matching sales; whitespace-only search treated as empty.
+- FE-SET-02 gaps: resend throttle is UI-only; invited date uses created_at; invited rows have no revoke action; self-deactivation server copy edge.
 
 ---
 

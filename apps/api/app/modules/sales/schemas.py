@@ -13,14 +13,20 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.modules.catalog.schemas import MoneyPaise
-from app.modules.sales.models import SaleItemRecord, SaleRecord
+from app.modules.catalog.schemas import ListMeta, MoneyPaise
+from app.modules.sales.models import (
+    SaleItemRecord,
+    SaleListItemRecord,
+    SaleRecord,
+    SaleSummaryRecord,
+)
 
 MAX_SALE_ITEMS = 50
 MAX_LINE_QUANTITY = 100_000
 MAX_CUSTOMER_NAME_LENGTH = 120
 MAX_CUSTOMER_PHONE_LENGTH = 20
 MAX_SALE_NOTE_LENGTH = 500
+MAX_SEARCH_LENGTH = 100
 
 
 def _optional_text(value: str | None, *, max_length: int, message: str) -> str | None:
@@ -152,12 +158,68 @@ class StaffSale(SaleBase):
     items: list[StaffSaleItem]
 
 
+class SaleDetail(Sale):
+    """Owner detail view adds the derived gross margin shown on the sale page."""
+
+    gross_margin_pct: float | None
+
+
 class SaleEnvelope(BaseModel):
     data: Sale
 
 
+class SaleDetailEnvelope(BaseModel):
+    data: SaleDetail
+
+
 class StaffSaleEnvelope(BaseModel):
     data: StaffSale
+
+
+class SaleListItemBase(BaseModel):
+    id: UUID
+    sale_code: str
+    sold_at: datetime
+    customer_name: str | None
+    customer_phone: str | None
+    items_count: int
+    units_count: int
+    payment_method_name: str
+    total_paise: int
+    status: Literal["completed", "void"]
+    created_by_name: str
+
+
+class SaleListItem(SaleListItemBase):
+    """Owner row: includes snapshotted gross profit."""
+
+    gross_profit_paise: int
+
+
+class StaffSaleListItem(SaleListItemBase):
+    """Staff row: gross profit is absent from the model entirely."""
+
+
+class SaleListSummary(BaseModel):
+    sales_count: int
+    units_count: int
+
+
+class OwnerSaleListSummary(SaleListSummary):
+    revenue_paise: int
+    gross_profit_paise: int
+
+
+class SaleListEnvelope(BaseModel):
+    data: list[SaleListItem]
+    meta: ListMeta
+    summary: OwnerSaleListSummary
+
+
+class StaffSaleListEnvelope(BaseModel):
+    data: list[StaffSaleListItem]
+    meta: ListMeta
+    summary: SaleListSummary
 
 
 def sale_item(record: SaleItemRecord) -> SaleItem:
@@ -227,14 +289,85 @@ def staff_sale_out(record: SaleRecord) -> StaffSale:
     )
 
 
+def sale_detail_out(record: SaleRecord) -> SaleDetail:
+    payload = sale_out(record)
+    margin = (
+        round(record.gross_profit_paise / record.total_paise * 100, 2)
+        if record.total_paise > 0
+        else None
+    )
+    return SaleDetail(**payload.model_dump(), gross_margin_pct=margin)
+
+
+def sale_list_item(record: SaleListItemRecord) -> SaleListItem:
+    return SaleListItem(
+        id=record.id,
+        sale_code=record.sale_code,
+        sold_at=record.sold_at,
+        customer_name=record.customer_name,
+        customer_phone=record.customer_phone,
+        items_count=record.items_count,
+        units_count=record.units_count,
+        payment_method_name=record.payment_method_name,
+        total_paise=record.total_paise,
+        gross_profit_paise=record.gross_profit_paise,
+        status=record.status,
+        created_by_name=record.created_by_name,
+    )
+
+
+def staff_sale_list_item(record: SaleListItemRecord) -> StaffSaleListItem:
+    return StaffSaleListItem(
+        id=record.id,
+        sale_code=record.sale_code,
+        sold_at=record.sold_at,
+        customer_name=record.customer_name,
+        customer_phone=record.customer_phone,
+        items_count=record.items_count,
+        units_count=record.units_count,
+        payment_method_name=record.payment_method_name,
+        total_paise=record.total_paise,
+        status=record.status,
+        created_by_name=record.created_by_name,
+    )
+
+
+def owner_sale_summary(record: SaleSummaryRecord) -> OwnerSaleListSummary:
+    return OwnerSaleListSummary(
+        sales_count=record.sales_count,
+        units_count=record.units_count,
+        revenue_paise=record.revenue_paise,
+        gross_profit_paise=record.gross_profit_paise,
+    )
+
+
+def staff_sale_summary(record: SaleSummaryRecord) -> SaleListSummary:
+    return SaleListSummary(
+        sales_count=record.sales_count,
+        units_count=record.units_count,
+    )
+
+
 __all__ = [
     "MAX_SALE_ITEMS",
+    "MAX_SEARCH_LENGTH",
     "Sale",
     "SaleCreate",
+    "SaleDetail",
+    "SaleDetailEnvelope",
     "SaleEnvelope",
     "SaleLineCreate",
+    "SaleListEnvelope",
+    "SaleListItem",
     "StaffSale",
     "StaffSaleEnvelope",
+    "StaffSaleListEnvelope",
+    "StaffSaleListItem",
+    "owner_sale_summary",
+    "sale_detail_out",
+    "sale_list_item",
     "sale_out",
+    "staff_sale_list_item",
     "staff_sale_out",
+    "staff_sale_summary",
 ]

@@ -8,3 +8,4 @@ export type {
   SettingsSnapshot,
   SettingsTab,
 } from "./types";
+export type { ManagedUser, ManagedUserRole, ManagedUserStatus } from "./users";

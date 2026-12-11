@@ -17,10 +17,15 @@ from tests.catalog_support import BASE_TIME, FakeProductRepository
 from app.modules.catalog.models import ProductRecord
 from app.modules.sales.models import (
     PaymentMethodRecord,
+    SaleFilters,
     SaleInsert,
     SaleItemInsert,
     SaleItemRecord,
+    SaleListItemRecord,
+    SaleListResult,
     SaleRecord,
+    SaleSort,
+    SaleSummaryRecord,
 )
 
 CASH_ID = UUID("cccccccc-cccc-4ccc-8ccc-ccccccccccc1")
@@ -75,6 +80,52 @@ class FakeSalesRepository:
             if sale.client_reference == client_reference:
                 return sale
         return None
+
+    async def get_by_id(self, sale_id: UUID) -> SaleRecord | None:
+        return self.sales.get(sale_id)
+
+    async def list_sales(self, filters: SaleFilters) -> SaleListResult:
+        rows = [
+            sale
+            for sale in self.sales.values()
+            if filters.start_utc <= sale.sold_at < filters.end_utc
+        ]
+        if filters.status is not None:
+            rows = [sale for sale in rows if sale.status == filters.status]
+        if filters.payment_method_id is not None:
+            rows = [sale for sale in rows if sale.payment_method_id == filters.payment_method_id]
+        if filters.product_id is not None:
+            rows = [
+                sale
+                for sale in rows
+                if any(item.product_id == filters.product_id for item in sale.items)
+            ]
+        if filters.search is not None:
+            term = filters.search.casefold()
+            rows = [
+                sale
+                for sale in rows
+                if term in sale.sale_code.casefold()
+                or (sale.customer_name is not None and term in sale.customer_name.casefold())
+                or (sale.customer_phone is not None and term in sale.customer_phone.casefold())
+            ]
+
+        rows = _sort_sales(rows, filters.sort)
+        total = len(rows)
+        start = (filters.page - 1) * filters.page_size
+        page_rows = rows[start : start + filters.page_size]
+        completed = [sale for sale in rows if sale.status == "completed"]
+        summary = SaleSummaryRecord(
+            sales_count=len(completed),
+            units_count=sum(item.quantity for sale in completed for item in sale.items),
+            revenue_paise=sum(sale.total_paise for sale in completed),
+            gross_profit_paise=sum(sale.gross_profit_paise for sale in completed),
+        )
+        return SaleListResult(
+            items=[_list_item(sale) for sale in page_rows],
+            total=total,
+            summary=summary,
+        )
 
     async def next_sale_code(self) -> str:
         code = f"RC-{self.next_sale_number:06d}"
@@ -140,3 +191,42 @@ def _replace_items(
     items: tuple[SaleItemRecord, ...],
 ) -> SaleRecord:
     return replace(sale, items=items)
+
+
+def _sort_sales(rows: list[SaleRecord], sort: SaleSort) -> list[SaleRecord]:
+    if sort == "sold_at_asc":
+        return sorted(rows, key=lambda sale: (sale.sold_at, str(sale.id)))
+    if sort == "total_desc":
+        return sorted(
+            rows,
+            key=lambda sale: (sale.total_paise, sale.sold_at, str(sale.id)),
+            reverse=True,
+        )
+    if sort == "profit_desc":
+        return sorted(
+            rows,
+            key=lambda sale: (sale.gross_profit_paise, sale.sold_at, str(sale.id)),
+            reverse=True,
+        )
+    return sorted(
+        rows,
+        key=lambda sale: (sale.sold_at, str(sale.id)),
+        reverse=True,
+    )
+
+
+def _list_item(sale: SaleRecord) -> SaleListItemRecord:
+    return SaleListItemRecord(
+        id=sale.id,
+        sale_code=sale.sale_code,
+        sold_at=sale.sold_at,
+        customer_name=sale.customer_name,
+        customer_phone=sale.customer_phone,
+        items_count=len(sale.items),
+        units_count=sum(item.quantity for item in sale.items),
+        payment_method_name=sale.payment_method_name,
+        total_paise=sale.total_paise,
+        gross_profit_paise=sale.gross_profit_paise,
+        status=sale.status,
+        created_by_name=sale.created_by_name,
+    )
