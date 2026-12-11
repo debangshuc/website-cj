@@ -6,6 +6,7 @@ covered by the disposable-PostgreSQL smoke script and, later, the BE-INV-01/SAL 
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -92,6 +93,24 @@ class FakeProductRepository:
         return None
 
     async def list_products(self, filters: ProductFilters) -> ProductListResult:
+        rows = self._filtered_rows(filters)
+        total = len(rows)
+        start = (filters.page - 1) * filters.page_size
+        page_rows = rows[start : start + filters.page_size]
+        return ProductListResult(
+            items=page_rows,
+            total=total,
+            summary=await self.summary(),
+        )
+
+    async def iter_for_export(
+        self,
+        filters: ProductFilters,
+    ) -> AsyncIterator[ProductRecord]:
+        for row in self._filtered_rows(filters):
+            yield row
+
+    def _filtered_rows(self, filters: ProductFilters) -> list[ProductRecord]:
         rows = list(self.products.values())
 
         if filters.archived_only:
@@ -125,15 +144,7 @@ class FakeProductRepository:
         if filters.category_id is not None:
             rows = [row for row in rows if row.category_id == filters.category_id]
 
-        rows = _sort_rows(rows, filters.sort)
-        total = len(rows)
-        start = (filters.page - 1) * filters.page_size
-        page_rows = rows[start : start + filters.page_size]
-        return ProductListResult(
-            items=page_rows,
-            total=total,
-            summary=await self.summary(),
-        )
+        return _sort_rows(rows, filters.sort)
 
     async def summary(self) -> InventorySummaryRecord:
         active = [row for row in self.products.values() if row.is_active]

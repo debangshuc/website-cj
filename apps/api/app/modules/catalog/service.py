@@ -93,7 +93,7 @@ class CatalogService:
         page_size: int,
         include_archived: bool,
     ) -> tuple[list[ProductRecord], int, InventorySummaryRecord]:
-        filters = _build_filters(
+        filters = build_product_filters(
             user,
             q=q,
             category_id=category_id,
@@ -349,7 +349,7 @@ class CatalogService:
         return await self._repository.next_sku()
 
 
-def _build_filters(
+def build_product_filters(
     user: CurrentUser,
     *,
     q: str | None,

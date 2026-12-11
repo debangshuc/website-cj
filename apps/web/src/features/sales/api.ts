@@ -1,10 +1,19 @@
 import type { ApiClient } from "@/lib/api";
-import type { SalePaymentOption, SaleProductOption, SalesListResponse, SalesQuery } from "./types";
+import type {
+  CreatedSale,
+  SaleCreateInput,
+  SaleEntryProduct,
+  SalePaymentOption,
+  SaleProductOption,
+  SalesListResponse,
+  SalesQuery,
+} from "./types";
 
 const SALES_PATH = "/sales";
 const PRODUCTS_PATH = "/products";
 const PAYMENT_METHODS_PATH = "/payment-methods";
 const PRODUCT_PICKER_SIZE = 20;
+const ENTRY_PICKER_SIZE = 8;
 
 interface MetaPayload {
   payment_methods?: Array<{ id: string; name: string }>;
@@ -107,4 +116,41 @@ export function listSaleProductOptions(
 /** Resolves a deep-linked product UUID to its display name. */
 export function getSaleProductOption(api: ApiClient, id: string): Promise<SaleProductOption> {
   return api.request<SaleProductOption>(`${PRODUCTS_PATH}/${encodeURIComponent(id)}`);
+}
+
+/**
+ * Record-sale picker search (08-screens/06-sale-entry.md §3).
+ * Archived products are excluded by the API for both roles; out-of-stock rows
+ * still come back so the picker can show them disabled.
+ */
+export function searchSaleEntryProducts(api: ApiClient, term: string): Promise<SaleEntryProduct[]> {
+  const params = new URLSearchParams({
+    page: "1",
+    page_size: String(ENTRY_PICKER_SIZE),
+    sort: "name_asc",
+  });
+
+  if (term.trim()) {
+    params.set("q", term.trim());
+  }
+
+  return api.request<SaleEntryProduct[]>(`${PRODUCTS_PATH}?${params.toString()}`);
+}
+
+/** A single-row probe used to distinguish "no products yet" from "no matches". */
+export async function saleCatalogueExists(api: ApiClient): Promise<boolean> {
+  const products = await api.request<SaleEntryProduct[]>(
+    `${PRODUCTS_PATH}?page=1&page_size=1&sort=name_asc`,
+  );
+
+  return Array.isArray(products) && products.length > 0;
+}
+
+/**
+ * `POST /sales` (06-api-contract.md §10). A repeat with the same
+ * `client_reference` replays the existing sale with 200, so a network retry is
+ * safe and never creates a second sale.
+ */
+export function createSale(api: ApiClient, input: SaleCreateInput): Promise<CreatedSale> {
+  return api.request<CreatedSale>(SALES_PATH, { method: "POST", body: input });
 }

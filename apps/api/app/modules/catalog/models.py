@@ -7,7 +7,7 @@ without a second identity-map refresh.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
@@ -160,6 +160,8 @@ class ProductRepository(Protocol):
     """Persistence boundary used by `CatalogService` and by sales/inventory later."""
 
     async def list_products(self, filters: ProductFilters) -> ProductListResult: ...
+
+    def iter_for_export(self, filters: ProductFilters) -> AsyncIterator[ProductRecord]: ...
 
     async def summary(self) -> InventorySummaryRecord: ...
 

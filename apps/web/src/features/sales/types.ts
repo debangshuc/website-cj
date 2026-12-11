@@ -54,12 +54,53 @@ export interface SalePaymentOption {
   id: string;
   name: string;
   is_active?: boolean;
+  /** Owner serialization only; the meta payload is already ordered. */
+  sort_order?: number;
 }
 
 export interface SaleProductOption {
   id: string;
   name: string;
   sku?: string;
+}
+
+export type SaleEntryStockStatus = "in" | "low" | "out" | "archived";
+
+/** Product shape the record-sale picker needs (06-api-contract.md §8). */
+export interface SaleEntryProduct extends SaleProductOption {
+  selling_price_paise: number;
+  stock_quantity: number;
+  low_stock_threshold: number;
+  stock_status?: SaleEntryStockStatus;
+  image_url?: string | null;
+  is_active?: boolean;
+  /** Owner-only field; absent from Staff responses entirely. */
+  purchase_price_paise?: number;
+}
+
+/** `POST /sales` payload (06-api-contract.md §10). */
+export interface SaleCreateItemInput {
+  product_id: string;
+  quantity: number;
+  unit_price_paise: number;
+}
+
+export interface SaleCreateInput {
+  client_reference: string;
+  sold_at: string;
+  payment_method_id: string;
+  customer_name: string | null;
+  customer_phone: string | null;
+  note: string | null;
+  items: SaleCreateItemInput[];
+}
+
+/** Only the fields the entry screen needs from the created sale. */
+export interface CreatedSale {
+  id: string;
+  sale_code?: string;
+  total_paise?: number;
+  status?: SaleStatus;
 }
 
 /** URL state for the sales list (`q`, `from`, `to`, `payment`, `status`, `product`, `sort`). */

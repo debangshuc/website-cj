@@ -226,3 +226,98 @@ export function rangeLabel(from: string, to: string, today: string): string {
 export function monthYearLabel(value: string): string {
   return MONTH_YEAR.format(dateFor(value));
 }
+
+/* -------------------------------------------------------------------------- */
+/* Record-sale date and time (08-screens/06-sale-entry.md §5, 09 §5.4)        */
+/* -------------------------------------------------------------------------- */
+
+/** Asia/Kolkata has no DST, so every business instant is `+05:30`. */
+export const BUSINESS_UTC_OFFSET = "+05:30";
+export const FUTURE_SALE_TOLERANCE_MS = 5 * 60_000;
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export interface BusinessDateTime {
+  /** `YYYY-MM-DD` */
+  date: string;
+  /** `HH:mm`, 24-hour */
+  time: string;
+}
+
+/** Current IST wall-clock date and time, split for the date/time inputs. */
+export function nowInBusinessTime(now: Date = new Date()): BusinessDateTime {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: BUSINESS_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+
+  const value = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((part) => part.type === type)?.value ?? "";
+
+  return {
+    date: `${value("year")}-${value("month")}-${value("day")}`,
+    time: `${value("hour")}:${value("minute")}`,
+  };
+}
+
+export function isValidBusinessTime(value: string): boolean {
+  return TIME_PATTERN.test(value);
+}
+
+/**
+ * Converts a date + 24-hour time entered in IST to an absolute instant.
+ * Returns `null` for an invalid date or time so the caller can block submit.
+ */
+export function saleInstant(date: string, time: string): Date | null {
+  if (!isIsoDate(date) || !isValidBusinessTime(time)) {
+    return null;
+  }
+
+  return new Date(`${date}T${time}:00${BUSINESS_UTC_OFFSET}`);
+}
+
+/**
+ * The API rejects `sold_at` later than now + 5 minutes (09 §5.4). The UI uses
+ * the same tolerance so a today sale with a future clock time is caught inline.
+ */
+export function isFutureSale(date: string, time: string, now: Date = new Date()): boolean {
+  const instant = saleInstant(date, time);
+
+  if (!instant || Number.isNaN(instant.getTime())) {
+    return false;
+  }
+
+  return instant.getTime() > now.getTime() + FUTURE_SALE_TOLERANCE_MS;
+}
+
+/** `2026-12-08T14:31:00+05:30` for `POST /sales`; null when invalid. */
+export function saleSoldAt(date: string, time: string): string | null {
+  if (!isIsoDate(date) || !isValidBusinessTime(time)) {
+    return null;
+  }
+
+  return `${date}T${time}:00${BUSINESS_UTC_OFFSET}`;
+}
+
+/** `8 Dec 2026, 2:31 PM` for the confirmation dialog. */
+export function formatSaleDateTimeLabel(date: string, time: string): string {
+  const instant = saleInstant(date, time);
+
+  if (!instant) {
+    return `${date} ${time}`;
+  }
+
+  const clock = new Intl.DateTimeFormat("en-US", {
+    timeZone: BUSINESS_TIME_ZONE,
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(instant);
+
+  return `${formatBusinessDate(date)}, ${clock}`;
+}

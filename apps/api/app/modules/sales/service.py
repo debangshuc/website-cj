@@ -128,7 +128,7 @@ class SalesService:
     ) -> SaleListResult:
         """Filtered, sorted and paginated sales for the current role."""
         require_permission(user, "sales.view")
-        filters = _build_filters(
+        filters = build_sale_filters(
             user,
             q=q,
             from_date=from_date,
@@ -444,7 +444,28 @@ class SalesService:
         return products
 
 
-def _build_filters(
+def resolve_sale_date_range(
+    from_date: date | None,
+    to_date: date | None,
+    *,
+    now: datetime | None = None,
+) -> tuple[date, date]:
+    """Resolve the inclusive IST date range used by `GET /sales` and its CSV export."""
+    today = ist_today(now or utcnow())
+    resolved_to = to_date if to_date is not None else today
+    resolved_from = (
+        from_date
+        if from_date is not None
+        else resolved_to - timedelta(days=DEFAULT_SALES_RANGE_DAYS - 1)
+    )
+    if resolved_from > resolved_to:
+        raise ApiError("INVALID_FILTER", "Choose a valid date range.")
+    if inclusive_day_count(resolved_from, resolved_to) > MAX_DATE_RANGE_DAYS:
+        raise ApiError("RANGE_TOO_LARGE", "Choose a range of 731 days or fewer.")
+    return resolved_from, resolved_to
+
+
+def build_sale_filters(
     user: CurrentUser,
     *,
     q: str | None,
@@ -464,17 +485,7 @@ def _build_filters(
     if search is not None and len(search) > MAX_SEARCH_LENGTH:
         raise ApiError("VALIDATION_ERROR", "Search is too long.")
 
-    today = ist_today(utcnow())
-    resolved_to = to_date if to_date is not None else today
-    resolved_from = (
-        from_date
-        if from_date is not None
-        else resolved_to - timedelta(days=DEFAULT_SALES_RANGE_DAYS - 1)
-    )
-    if resolved_from > resolved_to:
-        raise ApiError("INVALID_FILTER", "Choose a valid date range.")
-    if inclusive_day_count(resolved_from, resolved_to) > MAX_DATE_RANGE_DAYS:
-        raise ApiError("RANGE_TOO_LARGE", "Choose a range of 731 days or fewer.")
+    resolved_from, resolved_to = resolve_sale_date_range(from_date, to_date)
 
     normalized_status = status.strip().lower()
     if normalized_status not in _VALID_STATUS_FILTERS:

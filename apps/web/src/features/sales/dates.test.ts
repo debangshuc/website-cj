@@ -5,10 +5,15 @@ import {
   defaultRange,
   detectDatePreset,
   endOfMonth,
+  formatSaleDateTimeLabel,
+  isFutureSale,
   isIsoDate,
   istToday,
+  nowInBusinessTime,
   presetRange,
   rangeLabel,
+  saleInstant,
+  saleSoldAt,
   validateRange,
 } from "./dates";
 
@@ -54,5 +59,33 @@ describe("sales dates", () => {
     expect(validateRange("2026-12-10", "2026-12-12", TODAY)).toContain("Future dates");
     expect(validateRange("2024-01-01", TODAY, TODAY)).toContain("731 days");
     expect(validateRange("", TODAY, TODAY)).toBe("Choose both dates.");
+  });
+
+  it("derives the current IST wall clock for the sale form", () => {
+    expect(nowInBusinessTime(new Date("2026-12-11T18:29:00Z"))).toEqual({
+      date: "2026-12-11",
+      time: "23:59",
+    });
+    expect(nowInBusinessTime(new Date("2026-12-11T18:31:00Z"))).toEqual({
+      date: "2026-12-12",
+      time: "00:01",
+    });
+  });
+
+  it("converts sale date + time to an aware instant and labels it", () => {
+    expect(saleSoldAt("2026-12-08", "14:31")).toBe("2026-12-08T14:31:00+05:30");
+    expect(saleSoldAt("2026-02-30", "14:31")).toBeNull();
+    expect(saleSoldAt("2026-12-08", "24:00")).toBeNull();
+    expect(saleInstant("2026-12-08", "14:31")?.toISOString()).toBe("2026-12-08T09:01:00.000Z");
+    expect(formatSaleDateTimeLabel("2026-12-08", "14:31")).toBe("08 Dec 2026, 2:31 PM");
+  });
+
+  it("allows at most five minutes of clock skew before calling a sale future", () => {
+    const now = new Date("2026-12-08T09:00:00Z"); // 14:30 IST
+    expect(isFutureSale("2026-12-08", "14:34", now)).toBe(false);
+    expect(isFutureSale("2026-12-08", "14:36", now)).toBe(true);
+    expect(isFutureSale("2026-12-07", "14:36", now)).toBe(false);
+    expect(isFutureSale("2026-12-09", "10:00", now)).toBe(true);
+    expect(isFutureSale("not-a-date", "10:00", now)).toBe(false);
   });
 });

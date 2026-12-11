@@ -7,7 +7,7 @@ so a product, its opening movement and its activity entry stay atomic.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from typing import Any, cast
 from uuid import UUID
 
@@ -195,6 +195,32 @@ class SqlProductRepository:
         items = [_to_record(row) for row in rows.mappings().all()]
         summary = await self.summary()
         return ProductListResult(items=items, total=total, summary=summary)
+
+    async def iter_for_export(
+        self,
+        filters: ProductFilters,
+    ) -> AsyncIterator[ProductRecord]:
+        """Stream every product matching the list filters; pagination is ignored."""
+        parameters: dict[str, Any] = {}
+        where = _filter_clause(filters, parameters)
+        order_by = _ORDER_BY[filters.sort]
+        result = await self._session.stream(
+            text(
+                f"""
+                select {_PRODUCT_COLUMNS}
+                from public.products p
+                join public.categories c on c.id = p.category_id
+                where {where}
+                order by {order_by}
+                """
+            ),
+            parameters,
+        )
+        try:
+            async for row in result.mappings():
+                yield _to_record(row)
+        finally:
+            await result.close()
 
     async def summary(self) -> InventorySummaryRecord:
         result = await self._session.execute(

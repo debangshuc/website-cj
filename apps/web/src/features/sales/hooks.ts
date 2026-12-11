@@ -1,14 +1,17 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApiClient } from "@/lib/api";
 import {
+  createSale,
   getSaleProductOption,
   listSalePaymentMethods,
   listSaleProductOptions,
   listSales,
+  saleCatalogueExists,
+  searchSaleEntryProducts,
 } from "./api";
-import type { SalesQuery } from "./types";
+import type { SaleCreateInput, SalesQuery } from "./types";
 
 export const salesQueryKeys = {
   all: ["sales"] as const,
@@ -17,6 +20,13 @@ export const salesQueryKeys = {
   products: (term: string, isOwner: boolean) =>
     ["sales", "product-options", { term, isOwner }] as const,
   product: (id: string) => ["sales", "product", id] as const,
+};
+
+/** Shared root so a stock conflict can refresh every picker result. */
+export const saleEntryQueryKeys = {
+  products: ["sales", "entry-products"] as const,
+  productSearch: (term: string) => ["sales", "entry-products", term] as const,
+  catalogue: ["sales", "entry-catalogue"] as const,
 };
 
 export function useSalesList(
@@ -74,5 +84,47 @@ export function useSaleProductOption(
     enabled: (options.enabled ?? true) && id !== "all",
     staleTime: 5 * 60_000,
     retry: false,
+  });
+}
+
+/** Debounced picker search; the term is only non-empty after 300 ms. */
+export function useSaleEntryProducts(
+  api: ApiClient,
+  term: string,
+  options: { enabled?: boolean } = {},
+) {
+  return useQuery({
+    queryKey: saleEntryQueryKeys.productSearch(term),
+    queryFn: () => searchSaleEntryProducts(api, term),
+    enabled: (options.enabled ?? true) && term.trim().length > 0,
+    staleTime: 15_000,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+/** Distinguishes an empty catalogue from an empty search result. */
+export function useSaleEntryCatalogue(api: ApiClient, options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: saleEntryQueryKeys.catalogue,
+    queryFn: () => saleCatalogueExists(api),
+    enabled: options.enabled ?? true,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+/** A recorded sale affects the sales ledger, product stock and dashboard. */
+export function useCreateSale(api: ApiClient) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: SaleCreateInput) => createSale(api, input),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: salesQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ["products"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+      ]).then(() => undefined),
   });
 }

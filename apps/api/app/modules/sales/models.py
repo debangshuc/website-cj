@@ -7,7 +7,7 @@ snapshots so responses can be built without a second identity-map refresh.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
@@ -126,6 +126,31 @@ class SaleListResult:
 
 
 @dataclass(frozen=True, slots=True)
+class SaleExportLineRecord:
+    """One sale line with its sale-level fields for the Owner CSV export (§14)."""
+
+    sale_code: str
+    sold_at: datetime
+    status: SaleStatus
+    payment_method_name: str
+    customer_name: str | None
+    customer_phone: str | None
+    product_name: str
+    sku: str
+    quantity: int
+    unit_price_paise: int
+    line_total_paise: int
+    unit_cost_paise: int
+    line_cost_paise: int
+    line_profit_paise: int
+    sale_total_paise: int
+    sale_cost_paise: int
+    sale_profit_paise: int
+    created_by_name: str
+    note: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class SaleInsert:
     """Values for the `sales` row, excluding generated ids and audit timestamps."""
 
@@ -182,6 +207,11 @@ class SalesRepository(Protocol):
     async def void_sale(self, sale_id: UUID, values: SaleVoidUpdate) -> SaleRecord | None: ...
 
     async def list_sales(self, filters: SaleFilters) -> SaleListResult: ...
+
+    def iter_lines_for_export(
+        self,
+        filters: SaleFilters,
+    ) -> AsyncIterator[SaleExportLineRecord]: ...
 
     async def lock_products(self, product_ids: Sequence[UUID]) -> list[ProductRecord]: ...
 

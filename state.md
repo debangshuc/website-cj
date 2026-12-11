@@ -11,9 +11,10 @@
 
 **Last updated:** 2026-12-11
 **Current phase:** Phase 2 — sales UI + void backend
-**Current focus:** FE-SAL-01 + BE-SAL-03 Done; next pair FE-SAL-02 + BE-ADM-03
-**Next up:** FE-SAL-02 + BE-ADM-03 after this pair
-**Application code:** sales list + void backend integrated
+**Current focus:** FE-SAL-02 record sale and BE-ADM-03 CSV exports (parallel)
+**Next up:** FE-SAL-03 + BE-INS-01 after this pair
+**Pause:** this pair is the last for 2026-12-11; resume tomorrow
+**Application code:** sales list, void, record-sale UI and CSV exports integrated; CI green
 **Plan:** local-only `docs/implementation-plan.md` (intentionally not versioned)
 **Specs:** local-only `docs/specs/README.md` (intentionally not versioned)
 
@@ -109,7 +110,7 @@ Status values: `Todo`, `In progress`, `Blocked`, `Review`, `Done`.
 | BE-SAL-02 | Sales read & detail backend | BE | Done | BE-SAL-01 | subagent BE-SAL-02 | 2026-12-11 | independently verified; 335 tests + DB 345; integrated |
 | BE-SAL-03 | Void sale backend | BE | Done | BE-SAL-01, BE-SAL-02 | subagent BE-SAL-03 | 2026-12-11 | independently verified; 349 tests + DB 364; integrated |
 | FE-SAL-01 | Sales list | FE | Done | FND-07, BE-SAL-02 | subagent FE-SAL-01 | 2026-12-11 | independently verified; 389 tests; integrated |
-| FE-SAL-02 | Record sale | FE | Todo | FND-07, BE-SAL-01, BE-CAT-02 | — | — | — |
+| FE-SAL-02 | Record sale | FE | Done | FND-07, BE-SAL-01, BE-CAT-02 | subagent FE-SAL-02 | 2026-12-11 | independently verified; 436 tests; integrated |
 | FE-SAL-03 | Sale detail & void | FE | Todo | FND-07, BE-SAL-02, BE-SAL-03 | — | — | — |
 | FE-SAL-04 | Receipt PDF download | FE | Todo | FE-SAL-03 | — | — | — |
 | BE-INS-01 | Dashboard aggregate backend | BE | Todo | BE-SAL-01, BE-SAL-02 | — | — | — |
@@ -119,7 +120,7 @@ Status values: `Todo`, `In progress`, `Blocked`, `Review`, `Done`.
 | FE-REP-01 | Reports page | FE | Todo | FND-07, BE-INS-02, BE-INS-03 | — | — | — |
 | BE-ADM-01 | Settings, meta & payments backend | BE | Done | FND-02, FND-03, FND-05 | subagent BE-ADM-01 | 2026-12-11 | independently verified; 329 tests; last-active concurrency gap noted |
 | BE-ADM-02 | Users backend | BE | Done | FND-03, FND-05 | subagent BE-ADM-02 | 2026-12-11 | independently verified; 118 tests; integrated |
-| BE-ADM-03 | CSV exports backend | BE | Todo | BE-CAT-02, BE-SAL-02 | — | — | — |
+| BE-ADM-03 | CSV exports backend | BE | Done | BE-CAT-02, BE-SAL-02 | subagent BE-ADM-03 | 2026-12-11 | independently verified; 374 DB tests; integrated |
 | FE-SET-01 | Settings core | FE | Done | FND-07, BE-ADM-01 | subagent FE-SET-01 | 2026-12-11 | independently verified; 305 tests; browser visual to QA-03 |
 | FE-SET-02 | Users management UI | FE | Done | FND-07, BE-ADM-02 | subagent FE-SET-02 | 2026-12-11 | independently verified; 347 tests; integrated |
 | FE-SET-03 | Data, exports & storage | FE | Todo | FND-07, BE-ADM-01, BE-ADM-03 | — | — | — |
@@ -383,6 +384,12 @@ Append-only. Record actual commands and observed results, not intentions.
 | 2026-12-11 | FE-SAL-01 | Independent verification | Pass (browser gap) | 389 tests; URL filters/presets/roles/voided/states/axe; 4-width visual to QA-03 |
 | 2026-12-11 | BE-SAL-03 | Independent verification | Pass | 349/364 tests; locking, archived block, restore-once, rollback, concurrency, void exclusion |
 | 2026-12-11 | FE-SAL-01 + BE-SAL-03 | Combined integration | Pass | API 364 tests with local PG18; web 389 tests with capped workers; build green; reconcile 0 |
+| 2026-12-11 | FND-08/CI | GitHub Actions API job diagnosis | Fixed | Runner PG18 defaulted sockets to unwritable `/var/run/postgresql`; `ci-db.sh` now passes `-k $PGDATA` and prints pg_ctl/server logs on failure |
+| 2026-12-11 | BE-INV-01/BE-SAL-01 | Concurrency reconciliation flake | Fixed | `created_at` used transaction-start `now()`, so concurrent movements could sort out of application order; `insert_movement` now uses `clock_timestamp()`; reproduced 1/12, then 20/20 passes |
+| 2026-12-11 | CI | GitHub Actions run 48827653416 | Pass | API and Web jobs both green on `c8bf079` |
+| 2026-12-11 | BE-ADM-03 | Independent verification | Pass | 358/374 tests; Owner-only, filters, all rows, BOM/CRLF, decimals, injection, activity; `Cache-Control` gap noted |
+| 2026-12-11 | FE-SAL-02 | Independent verification | Pass (browser gap) | 436 tests; picker/cart/confirmation/idempotency/conflict/states/axe; mobile step-2 cart gap |
+| 2026-12-11 | FE-SAL-02 + BE-ADM-03 | Combined integration | Pass | API 374 tests + 10/10 concurrency repeats; web 436 tests; build 18 routes; reconcile 0; movement ordering fix re-applied |
 | 2026-12-11 | BE-SAL-02 | Independent verification | Pass | 335/345 tests; IST boundaries/search/filters/summary/void/redaction |
 | 2026-12-11 | FE-SET-02 | Independent verification | Pass (browser gap) | 347 tests; users flows/guard/errors/throttle/axe |
 | 2026-12-11 | BE-SAL-02 + FE-SET-02 | Combined integration | Pass | API 345 tests; web 347 tests with capped workers; builds green |
@@ -456,6 +463,8 @@ Append-only summaries of meaningful changes.
 - FE-SET-02 gaps: resend throttle is UI-only; invited date uses created_at; invited rows have no revoke action; self-deactivation server copy edge.
 - FE-SAL-01 gaps: browser visual/keyboard/contrast to QA-03; `prettier.config.mjs` sets `endOfLine: auto`; mobile card-in-card and 32/36 px targets are shared design-system deviations; receipt/void actions deep-link until FE-SAL-03/04; Export CSV disabled until BE-ADM-03; Staff payment filter limited to active methods.
 - BE-SAL-03 gaps: dashboard/report void exclusion must be proven when BE-INS-01/02 land; `voided_at` is captured before the sale lock; sales void movements are written directly instead of via the inventory helper (consistency only).
+- BE-ADM-03 gaps: CSV responses omit `Cache-Control: no-store` (global middleware only covers JSON); export rate limiting not implemented; security headers remain a global API gap.
+- FE-SAL-02 gaps: mobile step 2 hides cart lines; tablet has no sticky total bar; header Record sale inert after success; last-used payment read once; unsaved guard blocks modified clicks; some <44 px targets; session-expiry cart restore not implemented; search not capped at 100; stepper/quantity tab order; success panel must be replaced by navigation in FE-SAL-03; browser visual/real-API manual evidence to QA-03/OPS.
 
 ---
 

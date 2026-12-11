@@ -1,5 +1,7 @@
 import type {
+  CreatedSale,
   ListMeta,
+  SaleEntryProduct,
   SaleListItem,
   SalePaymentOption,
   SaleProductOption,
@@ -11,18 +13,21 @@ export const PAYMENT_UPI: SalePaymentOption = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "UPI",
   is_active: true,
+  sort_order: 0,
 };
 
 export const PAYMENT_CARD: SalePaymentOption = {
   id: "22222222-2222-4222-8222-222222222222",
   name: "Card",
   is_active: true,
+  sort_order: 1,
 };
 
 export const PAYMENT_BANK: SalePaymentOption = {
   id: "33333333-3333-4333-8333-333333333333",
   name: "Bank transfer",
   is_active: false,
+  sort_order: 2,
 };
 
 export const PRODUCT_TOTE: SaleProductOption = {
@@ -134,3 +139,92 @@ export const SALE_VOID = makeSale({
   total_paise: 399_000,
   gross_profit_paise: -12_000,
 });
+
+/* -------------------------------------------------------------------------- */
+/* Record-sale fixtures                                                       */
+/* -------------------------------------------------------------------------- */
+
+export const ENTRY_TOTE: SaleEntryProduct = {
+  id: PRODUCT_TOTE.id,
+  name: PRODUCT_TOTE.name,
+  sku: PRODUCT_TOTE.sku,
+  selling_price_paise: 39_900,
+  purchase_price_paise: 18_000,
+  stock_quantity: 42,
+  low_stock_threshold: 5,
+  stock_status: "in",
+  image_url: null,
+  is_active: true,
+};
+
+export const ENTRY_PIN: SaleEntryProduct = {
+  id: "66666666-6666-4666-8666-666666666666",
+  name: "Chibi Enamel Pin",
+  sku: "SKU-PIN",
+  selling_price_paise: 12_900,
+  purchase_price_paise: 4_000,
+  stock_quantity: 3,
+  low_stock_threshold: 5,
+  stock_status: "low",
+  image_url: null,
+  is_active: true,
+};
+
+export const ENTRY_HOODIE: SaleEntryProduct = {
+  id: PRODUCT_HOODIE.id,
+  name: PRODUCT_HOODIE.name,
+  sku: PRODUCT_HOODIE.sku,
+  selling_price_paise: 129_900,
+  purchase_price_paise: 60_000,
+  stock_quantity: 12,
+  low_stock_threshold: 4,
+  stock_status: "in",
+  image_url: null,
+  is_active: true,
+};
+
+export const ENTRY_OUT_OF_STOCK: SaleEntryProduct = {
+  id: "77777777-7777-4777-8777-777777777777",
+  name: "Sold Out Sticker",
+  sku: "SKU-STICKER",
+  selling_price_paise: 5_000,
+  purchase_price_paise: 1_000,
+  stock_quantity: 0,
+  low_stock_threshold: 2,
+  stock_status: "out",
+  image_url: null,
+  is_active: true,
+};
+
+/** Mirrors the list envelope the product picker consumes. */
+export function entryProductsResponse(products: SaleEntryProduct[]) {
+  return {
+    data: products,
+    meta: {
+      page: 1,
+      page_size: 8,
+      total: products.length,
+      total_pages: products.length === 0 ? 0 : 1,
+    },
+    summary: {
+      total_products: products.length,
+      in_stock: products.filter((product) => product.stock_quantity > 0).length,
+      low_stock: products.filter(
+        (product) =>
+          product.stock_quantity > 0 && product.stock_quantity <= product.low_stock_threshold,
+      ).length,
+      out_of_stock: products.filter((product) => product.stock_quantity === 0).length,
+      inventory_value_paise: 0,
+    },
+  };
+}
+
+export function makeCreatedSale(overrides: Partial<CreatedSale> = {}): CreatedSale {
+  return {
+    id: "99999999-9999-4999-8999-999999999999",
+    sale_code: "RC-000175",
+    total_paise: 92_700,
+    status: "completed",
+    ...overrides,
+  };
+}

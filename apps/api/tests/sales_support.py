@@ -7,7 +7,7 @@ constraints and transaction rollback are covered by `test_sales_db.py` /
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
@@ -17,6 +17,7 @@ from tests.catalog_support import BASE_TIME, FakeProductRepository
 from app.modules.catalog.models import ProductRecord
 from app.modules.sales.models import (
     PaymentMethodRecord,
+    SaleExportLineRecord,
     SaleFilters,
     SaleInsert,
     SaleItemInsert,
@@ -104,6 +105,55 @@ class FakeSalesRepository:
         return voided
 
     async def list_sales(self, filters: SaleFilters) -> SaleListResult:
+        rows = self._filtered_sales(filters)
+        total = len(rows)
+        start = (filters.page - 1) * filters.page_size
+        page_rows = rows[start : start + filters.page_size]
+        completed = [sale for sale in rows if sale.status == "completed"]
+        summary = SaleSummaryRecord(
+            sales_count=len(completed),
+            units_count=sum(item.quantity for sale in completed for item in sale.items),
+            revenue_paise=sum(sale.total_paise for sale in completed),
+            gross_profit_paise=sum(sale.gross_profit_paise for sale in completed),
+        )
+        return SaleListResult(
+            items=[_list_item(sale) for sale in page_rows],
+            total=total,
+            summary=summary,
+        )
+
+    async def iter_lines_for_export(
+        self,
+        filters: SaleFilters,
+    ) -> AsyncIterator[SaleExportLineRecord]:
+        for sale in self._filtered_sales(filters):
+            for item in sorted(
+                sale.items,
+                key=lambda row: (row.product_name.casefold(), str(row.id)),
+            ):
+                yield SaleExportLineRecord(
+                    sale_code=sale.sale_code,
+                    sold_at=sale.sold_at,
+                    status=sale.status,
+                    payment_method_name=sale.payment_method_name,
+                    customer_name=sale.customer_name,
+                    customer_phone=sale.customer_phone,
+                    product_name=item.product_name,
+                    sku=item.sku,
+                    quantity=item.quantity,
+                    unit_price_paise=item.unit_price_paise,
+                    line_total_paise=item.line_total_paise,
+                    unit_cost_paise=item.unit_cost_paise,
+                    line_cost_paise=item.line_cost_paise,
+                    line_profit_paise=item.line_profit_paise,
+                    sale_total_paise=sale.total_paise,
+                    sale_cost_paise=sale.total_cost_paise,
+                    sale_profit_paise=sale.gross_profit_paise,
+                    created_by_name=sale.created_by_name,
+                    note=sale.note,
+                )
+
+    def _filtered_sales(self, filters: SaleFilters) -> list[SaleRecord]:
         rows = [
             sale
             for sale in self.sales.values()
@@ -128,23 +178,7 @@ class FakeSalesRepository:
                 or (sale.customer_name is not None and term in sale.customer_name.casefold())
                 or (sale.customer_phone is not None and term in sale.customer_phone.casefold())
             ]
-
-        rows = _sort_sales(rows, filters.sort)
-        total = len(rows)
-        start = (filters.page - 1) * filters.page_size
-        page_rows = rows[start : start + filters.page_size]
-        completed = [sale for sale in rows if sale.status == "completed"]
-        summary = SaleSummaryRecord(
-            sales_count=len(completed),
-            units_count=sum(item.quantity for sale in completed for item in sale.items),
-            revenue_paise=sum(sale.total_paise for sale in completed),
-            gross_profit_paise=sum(sale.gross_profit_paise for sale in completed),
-        )
-        return SaleListResult(
-            items=[_list_item(sale) for sale in page_rows],
-            total=total,
-            summary=summary,
-        )
+        return _sort_sales(rows, filters.sort)
 
     async def next_sale_code(self) -> str:
         code = f"RC-{self.next_sale_number:06d}"

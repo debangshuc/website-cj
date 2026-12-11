@@ -7,7 +7,7 @@ stay atomic (05-data-model.md §7.1-7.2).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from typing import Any, cast
 from uuid import UUID
 
@@ -18,6 +18,7 @@ from app.modules.catalog.models import ProductRecord
 from app.modules.catalog.service import lock_products as catalogue_lock_products
 from app.modules.sales.models import (
     PaymentMethodRecord,
+    SaleExportLineRecord,
     SaleFilters,
     SaleInsert,
     SaleItemInsert,
@@ -209,6 +210,30 @@ def _to_sale(row: Any, items: Sequence[SaleItemRecord]) -> SaleRecord:
     )
 
 
+def _to_export_line(row: Any) -> SaleExportLineRecord:
+    return SaleExportLineRecord(
+        sale_code=str(row.sale_code),
+        sold_at=row.sold_at,
+        status=cast(SaleStatus, str(row.status)),
+        payment_method_name=str(row.payment_method_name),
+        customer_name=str(row.customer_name) if row.customer_name is not None else None,
+        customer_phone=str(row.customer_phone) if row.customer_phone is not None else None,
+        product_name=str(row.product_name),
+        sku=str(row.sku),
+        quantity=int(row.quantity),
+        unit_price_paise=int(row.unit_price_paise),
+        line_total_paise=int(row.line_total_paise),
+        unit_cost_paise=int(row.unit_cost_paise),
+        line_cost_paise=int(row.line_cost_paise),
+        line_profit_paise=int(row.line_profit_paise),
+        sale_total_paise=int(row.sale_total_paise),
+        sale_cost_paise=int(row.sale_cost_paise),
+        sale_profit_paise=int(row.sale_profit_paise),
+        created_by_name=str(row.created_by_name),
+        note=str(row.note) if row.note is not None else None,
+    )
+
+
 class SqlSalesRepository:
     """Read and write sales for the authenticated API."""
 
@@ -360,6 +385,50 @@ class SqlSalesRepository:
             gross_profit_paise=int(summary_row.gross_profit_paise),
         )
         return SaleListResult(items=items, total=total, summary=summary)
+
+    async def iter_lines_for_export(
+        self,
+        filters: SaleFilters,
+    ) -> AsyncIterator[SaleExportLineRecord]:
+        """Stream every matching sale line for the Owner CSV export; no pagination."""
+        parameters: dict[str, Any] = {}
+        where = _filter_clause(filters, parameters)
+        result = await self._session.stream(
+            text(
+                f"""
+                select
+                  s.sale_code,
+                  s.sold_at,
+                  s.status,
+                  s.payment_method_name::text as payment_method_name,
+                  s.customer_name,
+                  s.customer_phone,
+                  s.note,
+                  s.total_paise as sale_total_paise,
+                  s.total_cost_paise as sale_cost_paise,
+                  s.gross_profit_paise as sale_profit_paise,
+                  s.created_by_name,
+                  i.product_name,
+                  i.sku::text as sku,
+                  i.quantity,
+                  i.unit_price_paise,
+                  i.line_total_paise,
+                  i.unit_cost_paise,
+                  i.line_cost_paise,
+                  i.line_profit_paise
+                from public.sales s
+                join public.sale_items i on i.sale_id = s.id
+                where {where}
+                order by {_ORDER_BY[filters.sort]}, lower(i.product_name) asc, i.id asc
+                """
+            ),
+            parameters,
+        )
+        try:
+            async for row in result.mappings():
+                yield _to_export_line(row)
+        finally:
+            await result.close()
 
     async def next_sale_code(self) -> str:
         result = await self._session.execute(
