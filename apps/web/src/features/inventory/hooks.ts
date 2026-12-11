@@ -9,24 +9,38 @@ import {
 } from "@tanstack/react-query";
 import type { ApiClient } from "@/lib/api";
 import {
+  adjustProductStock,
   archiveProduct,
   createProduct,
   getProduct,
   listMetaCategories,
   listOwnerCategories,
+  listProductMovements,
+  listProductSales,
   listProducts,
   removeProductImage,
   restoreProduct,
+  stockInProduct,
   updateProduct,
   uploadProductImage,
 } from "./api";
-import type { InventoryQuery, ProductCreateInput, ProductUpdateInput } from "./types";
+import type {
+  InventoryQuery,
+  ProductCreateInput,
+  ProductUpdateInput,
+  StockAdjustmentInput,
+  StockInInput,
+} from "./types";
 
 export const inventoryQueryKeys = {
   /** Shared root so category/stock changes can invalidate every product list. */
   products: ["products"] as const,
   list: (query: InventoryQuery) => ["products", "list", query] as const,
   detail: (id: string) => ["products", "detail", id] as const,
+  movements: (id: string, page: number, size: number) =>
+    ["products", "movements", id, { page, size }] as const,
+  sales: (id: string, page: number, size: number) =>
+    ["products", "sales", id, { page, size }] as const,
   meta: ["meta"] as const,
   categories: ["categories"] as const,
   dashboard: ["dashboard"] as const,
@@ -73,6 +87,43 @@ export function useProduct(api: ApiClient, id: string, options: { enabled?: bool
     queryFn: () => getProduct(api, id),
     enabled: (options.enabled ?? true) && id.length > 0,
     staleTime: 15_000,
+  });
+}
+
+/** Movement history is paginated 25 per page (08-screens/04 §1.4). */
+export function useProductMovements(
+  api: ApiClient,
+  id: string,
+  page: number,
+  pageSize: number,
+  options: { enabled?: boolean } = {},
+) {
+  return useQuery({
+    queryKey: inventoryQueryKeys.movements(id, page, pageSize),
+    queryFn: () => listProductMovements(api, id, page, pageSize),
+    enabled: (options.enabled ?? true) && id.length > 0,
+    staleTime: 15_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * Product sales history lives under the same `products` root so any product or
+ * stock invalidation also refreshes the history tabs.
+ */
+export function useProductSales(
+  api: ApiClient,
+  id: string,
+  page: number,
+  pageSize: number,
+  options: { enabled?: boolean } = {},
+) {
+  return useQuery({
+    queryKey: inventoryQueryKeys.sales(id, page, pageSize),
+    queryFn: () => listProductSales(api, id, page, pageSize),
+    enabled: (options.enabled ?? true) && id.length > 0,
+    staleTime: 15_000,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -127,6 +178,31 @@ export function useRestoreProduct(api: ApiClient) {
   return useMutation({
     mutationFn: (id: string) => restoreProduct(api, id),
     onSuccess: (product) => invalidateProductData(queryClient, product.id),
+  });
+}
+
+/**
+ * Stock writes must refresh the detail, movement history, inventory list and
+ * dashboard (08-screens/04 §3–4). Invalidating the shared `products` root does
+ * all of those; the dashboard key is invalidated separately.
+ */
+export function useStockInProduct(api: ApiClient) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: StockInInput }) =>
+      stockInProduct(api, id, input),
+    onSuccess: (result) => invalidateProductData(queryClient, result.product.id),
+  });
+}
+
+export function useAdjustProductStock(api: ApiClient) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: StockAdjustmentInput }) =>
+      adjustProductStock(api, id, input),
+    onSuccess: (result) => invalidateProductData(queryClient, result.product.id),
   });
 }
 

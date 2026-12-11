@@ -6,7 +6,15 @@ import userEvent from "@testing-library/user-event";
 import { getApiBaseUrl } from "@/lib/api";
 import type { AuthProfile } from "@/features/auth/types";
 import { createFakeSupabase, createTestProfile, createTestSession } from "@/test/fake-supabase";
-import { ARCHIVED, PIN, TOTE, makeProduct, staffProduct } from "@/test/inventory-fixtures";
+import {
+  ARCHIVED,
+  PIN,
+  TOTE,
+  makeProduct,
+  movementListResponse,
+  salesListResponse,
+  staffProduct,
+} from "@/test/inventory-fixtures";
 import { server } from "@/test/msw/server";
 import { navigationMockState, routerMock } from "@/test/next-navigation";
 import { renderWithAuth } from "@/test/render-with-auth";
@@ -33,6 +41,12 @@ function mockDetail(product = TOTE, options: { staff?: boolean } = {}) {
   server.use(
     http.get(detailUrl(product.id), () =>
       HttpResponse.json({ data: options.staff ? staffProduct(product) : product }),
+    ),
+    http.get(`${detailUrl(product.id)}/movements`, () =>
+      HttpResponse.json(movementListResponse([], { staff: options.staff })),
+    ),
+    http.get(`${detailUrl(product.id)}/sales`, () =>
+      HttpResponse.json(salesListResponse([], { staff: options.staff })),
     ),
   );
 }
@@ -84,15 +98,15 @@ describe("product detail — Owner", () => {
     expect(screen.getByText("₹7,560.00")).toBeInTheDocument();
     expect(screen.getByText(/Heavy cotton tote/)).toHaveClass("whitespace-pre-line");
 
-    expect(screen.getByRole("button", { name: /Restock \(Soon\)/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Adjust stock \(Soon\)/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Restock" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Adjust stock" })).toBeEnabled();
     expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute(
       "href",
       `/inventory/${TOTE.id}/edit`,
     );
     expect(screen.getByRole("button", { name: "Archive" })).toBeEnabled();
 
-    expect(screen.getByText("Stock history arrives with FE-INV-03")).toBeInTheDocument();
+    expect(await screen.findByText("No stock movements yet.")).toBeInTheDocument();
   });
 
   it("deep-links the tab and keeps it in the URL", async () => {
@@ -102,10 +116,10 @@ describe("product detail — Owner", () => {
     const user = userEvent.setup();
     renderDetail();
 
-    expect(await screen.findByText("Sales history arrives with FE-INV-03")).toBeInTheDocument();
+    expect(await screen.findByText("This product has not been sold yet.")).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: "Stock history" }));
-    expect(screen.getByText("Stock history arrives with FE-INV-03")).toBeInTheDocument();
+    expect(await screen.findByText("No stock movements yet.")).toBeInTheDocument();
     expect(routerMock.replace).toHaveBeenCalledWith(`?tab=stock`, { scroll: false });
   });
 
@@ -237,7 +251,7 @@ describe("product detail — Staff", () => {
     expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Archive" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Restock/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Adjust stock \(Soon\)/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Adjust stock" })).toBeEnabled();
   });
 
   it("keeps an archived product read-only for Staff", async () => {
@@ -274,10 +288,13 @@ describe("product detail — archive and restore", () => {
     expect(
       within(dialog).getByText(/Stock is 5 units, so this product can't be archived/),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText(/Adjust stock arrives with FE-INV-03/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Adjust stock" })).toBeEnabled();
     expect(within(dialog).getByRole("button", { name: "Archive product" })).toBeDisabled();
     expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
     expect(archiveCalls).toBe(0);
+
+    await user.click(within(dialog).getByRole("button", { name: "Adjust stock" }));
+    expect(await screen.findByRole("dialog", { name: "Adjust stock" })).toBeInTheDocument();
   });
 
   it("archives a zero-stock product and refreshes the banner", async () => {

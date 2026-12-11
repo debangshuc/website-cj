@@ -22,6 +22,8 @@ export interface ArchiveProductDialogProps {
   onArchived: (message: string) => void;
   /** Refetch the detail and close when another user changed the product. */
   onReload: () => void;
+  /** Switch from the blocked archive dialog to the adjustment dialog. */
+  onAdjustStock: () => void;
 }
 
 /**
@@ -35,6 +37,7 @@ export function ArchiveProductDialog({
   onClose,
   onArchived,
   onReload,
+  onAdjustStock,
 }: ArchiveProductDialogProps) {
   const { api } = useAuth();
   const mutation = useArchiveProduct(api);
@@ -104,10 +107,9 @@ export function ArchiveProductDialog({
                   ? "This product still has stock, so it can't be archived. Adjust stock to zero first."
                   : `Stock is ${stock} ${stock === 1 ? "unit" : "units"}, so this product can't be archived. Adjust stock to zero first.`}
               </p>
-              <p className="mt-2 text-helper">
-                Adjust stock arrives with FE-INV-03. Until then, archive is unavailable for this
-                product.
-              </p>
+              <Button className="mt-2" onClick={onAdjustStock} size="sm" variant="secondary">
+                Adjust stock
+              </Button>
             </div>
           ) : (
             <p className="rounded-md border border-border bg-bg-subtle p-3 text-small text-ink-muted">

@@ -6,7 +6,13 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { getApiBaseUrl } from "@/lib/api";
 import { createFakeSupabase, createTestProfile, createTestSession } from "@/test/fake-supabase";
-import { TOTE, makeProduct, staffProduct } from "@/test/inventory-fixtures";
+import {
+  TOTE,
+  makeProduct,
+  movementListResponse,
+  salesListResponse,
+  staffProduct,
+} from "@/test/inventory-fixtures";
 import { server } from "@/test/msw/server";
 import { navigationMockState } from "@/test/next-navigation";
 import { renderWithAuth } from "@/test/render-with-auth";
@@ -25,6 +31,10 @@ function mockOwner(product = makeProduct({ name: "Chibi Tote Bag", stock_quantit
   server.use(
     http.get(ME_URL, () => HttpResponse.json({ data: createTestProfile() })),
     http.get(`${PRODUCTS_URL}/${TOTE.id}`, () => HttpResponse.json({ data: product })),
+    http.get(`${PRODUCTS_URL}/${TOTE.id}/movements`, () =>
+      HttpResponse.json(movementListResponse([])),
+    ),
+    http.get(`${PRODUCTS_URL}/${TOTE.id}/sales`, () => HttpResponse.json(salesListResponse([]))),
   );
 }
 
@@ -36,6 +46,12 @@ function mockStaff() {
       }),
     ),
     http.get(`${PRODUCTS_URL}/${TOTE.id}`, () => HttpResponse.json({ data: staffProduct(TOTE) })),
+    http.get(`${PRODUCTS_URL}/${TOTE.id}/movements`, () =>
+      HttpResponse.json(movementListResponse([], { staff: true })),
+    ),
+    http.get(`${PRODUCTS_URL}/${TOTE.id}/sales`, () =>
+      HttpResponse.json(salesListResponse([], { staff: true })),
+    ),
   );
 }
 
@@ -106,11 +122,35 @@ describe("product detail accessibility", () => {
     stockTab.focus();
     await user.keyboard("{ArrowRight}");
 
-    expect(await screen.findByText("Sales history arrives with FE-INV-03")).toBeInTheDocument();
+    expect(await screen.findByText("This product has not been sold yet.")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Sales history" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
+  });
+
+  it("has no serious or critical axe violations with the restock dialog open", async () => {
+    mockOwner(makeProduct({ name: "Chibi Tote Bag", stock_quantity: 42 }));
+    const user = userEvent.setup();
+    renderDetail();
+    await screen.findByRole("heading", { name: "Chibi Tote Bag" });
+
+    await user.click(screen.getByRole("button", { name: "Restock" }));
+    await screen.findByRole("dialog", { name: "Restock Chibi Tote Bag" });
+
+    expect(seriousOrCritical((await runAxe(document.body)).violations)).toEqual([]);
+  });
+
+  it("has no serious or critical axe violations with the adjustment dialog open", async () => {
+    mockOwner(makeProduct({ name: "Chibi Tote Bag", stock_quantity: 42 }));
+    const user = userEvent.setup();
+    renderDetail();
+    await screen.findByRole("heading", { name: "Chibi Tote Bag" });
+
+    await user.click(screen.getByRole("button", { name: "Adjust stock" }));
+    await screen.findByRole("dialog", { name: "Adjust stock" });
+
+    expect(seriousOrCritical((await runAxe(document.body)).violations)).toEqual([]);
   });
 
   it("traps focus in the archive dialog and restores the trigger on Escape", async () => {

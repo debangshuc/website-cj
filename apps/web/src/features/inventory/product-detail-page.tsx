@@ -3,10 +3,8 @@
 import {
   Archive,
   ChevronLeft,
-  History,
   PackagePlus,
   Pencil,
-  ReceiptText,
   RotateCcw,
   SlidersHorizontal,
 } from "lucide-react";
@@ -16,7 +14,6 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Toast,
@@ -40,9 +37,13 @@ import { isProductNotFound, requestIdForError } from "./errors";
 import { useProduct } from "./hooks";
 import { formatMarginPercent } from "./money";
 import type { Product } from "./types";
+import { AdjustStockDialog } from "./components/adjust-stock-dialog";
 import { ArchiveProductDialog } from "./components/product-archive-dialog";
 import { ProductThumbnail } from "./components/product-thumbnail";
+import { RestockDialog } from "./components/restock-dialog";
 import { RestoreProductDialog } from "./components/product-restore-dialog";
+import { SalesHistoryPanel } from "./components/sales-history-panel";
+import { StockHistoryPanel } from "./components/stock-history-panel";
 import {
   ProductDetailErrorState,
   ProductDetailLoadingState,
@@ -52,7 +53,7 @@ import { StockBadge } from "./components/stock-badge";
 import { stockStatusInfo } from "./stock";
 
 type HistoryTab = "stock" | "sales";
-type DialogKind = "archive" | "restore" | null;
+type DialogKind = "archive" | "restore" | "restock" | "adjust" | null;
 
 interface ToastMessage {
   id: number;
@@ -110,14 +111,19 @@ function ProductHeader({
   isOwner,
   onArchive,
   onRestore,
+  onRestock,
+  onAdjust,
 }: {
   product: Product;
   isOwner: boolean;
   onArchive: (trigger: HTMLElement) => void;
   onRestore: (trigger: HTMLElement) => void;
+  onRestock: (trigger: HTMLElement) => void;
+  onAdjust: (trigger: HTMLElement) => void;
 }) {
   const archived = !product.is_active;
   const outOfStock = product.is_active && product.stock_quantity <= 0;
+  const lowStock = product.is_active && product.stock_quantity <= product.low_stock_threshold;
   const editHref = `/inventory/${encodeURIComponent(product.id)}/edit`;
 
   return (
@@ -177,34 +183,37 @@ function ProductHeader({
                   </Button>
                   {product.stock_quantity > 0 ? (
                     <Button
-                      disabled
                       leadingIcon={<SlidersHorizontal aria-hidden="true" className="size-4" />}
-                      title="Adjust stock arrives with FE-INV-03"
+                      onClick={(event) => {
+                        onAdjust(event.currentTarget);
+                      }}
                       variant="secondary"
                     >
-                      Adjust stock (Soon)
+                      Adjust stock
                     </Button>
                   ) : null}
                 </>
               ) : (
                 <>
                   <Button
-                    disabled
                     leadingIcon={<PackagePlus aria-hidden="true" className="size-4" />}
-                    title="Restock arrives with FE-INV-03"
-                    variant="secondary"
+                    onClick={(event) => {
+                      onRestock(event.currentTarget);
+                    }}
+                    variant={lowStock ? "primary" : "secondary"}
                   >
-                    Restock (Soon)
+                    Restock
                   </Button>
                   <Button
-                    disabled
                     leadingIcon={<SlidersHorizontal aria-hidden="true" className="size-4" />}
-                    title="Adjust stock arrives with FE-INV-03"
-                    variant="ghost"
+                    onClick={(event) => {
+                      onAdjust(event.currentTarget);
+                    }}
+                    variant="secondary"
                   >
-                    Adjust stock (Soon)
+                    Adjust stock
                   </Button>
-                  <Button asChild>
+                  <Button asChild variant={lowStock ? "secondary" : "primary"}>
                     <Link href={editHref}>
                       <Pencil aria-hidden="true" className="size-4" />
                       Edit
@@ -224,12 +233,13 @@ function ProductHeader({
             </>
           ) : !archived || product.stock_quantity > 0 ? (
             <Button
-              disabled
               leadingIcon={<SlidersHorizontal aria-hidden="true" className="size-4" />}
-              title="Adjust stock arrives with FE-INV-03"
+              onClick={(event) => {
+                onAdjust(event.currentTarget);
+              }}
               variant="secondary"
             >
-              Adjust stock (Soon)
+              Adjust stock
             </Button>
           ) : null}
         </div>
@@ -252,7 +262,11 @@ function ProductHeader({
           role="status"
         >
           <p className="font-semibold">Out of stock.</p>
-          <p>Restock arrives with FE-INV-03; until then this product cannot be sold.</p>
+          <p>
+            {isOwner
+              ? "Restock this product to make it available for sale again."
+              : "Ask the owner to restock this product."}
+          </p>
         </div>
       ) : null}
     </div>
@@ -342,9 +356,13 @@ function DescriptionSection({ description }: { description: string | null }) {
 function HistoryTabs({
   tab,
   onTabChange,
+  product,
+  isOwner,
 }: {
   tab: HistoryTab;
   onTabChange: (tab: HistoryTab) => void;
+  product: Product;
+  isOwner: boolean;
 }) {
   return (
     <Card className="p-5">
@@ -355,19 +373,11 @@ function HistoryTabs({
         </TabsList>
 
         <TabsContent value="stock">
-          <EmptyState
-            description="The movement ledger and balances arrive with FE-INV-03. Opening stock will appear as the first stock-in movement."
-            icon={History}
-            title="Stock history arrives with FE-INV-03"
-          />
+          <StockHistoryPanel isOwner={isOwner} product={product} />
         </TabsContent>
 
         <TabsContent value="sales">
-          <EmptyState
-            description="Sale lines for this product arrive with FE-INV-03. Staff will see quantities and totals without cost or profit."
-            icon={ReceiptText}
-            title="Sales history arrives with FE-INV-03"
-          />
+          <SalesHistoryPanel isOwner={isOwner} product={product} />
         </TabsContent>
       </Tabs>
     </Card>
@@ -426,12 +436,28 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
   }, [urlParams]);
 
   const actionParam = urlParams.get("action");
-  const requestedDialog: DialogKind =
-    isOwner &&
-    (actionParam === "archive" || actionParam === "restore") &&
-    actionParam !== dismissedAction
-      ? actionParam
-      : null;
+  const canRestock = isOwner && Boolean(product?.is_active);
+  const canAdjust = Boolean(product && (product.is_active || product.stock_quantity > 0));
+
+  let requestedDialog: DialogKind = null;
+
+  if (actionParam && actionParam !== dismissedAction) {
+    switch (actionParam) {
+      case "archive":
+      case "restore":
+        requestedDialog = isOwner ? actionParam : null;
+        break;
+      case "restock":
+        requestedDialog = canRestock ? "restock" : null;
+        break;
+      case "adjust":
+        requestedDialog = canAdjust ? "adjust" : null;
+        break;
+      default:
+        requestedDialog = null;
+    }
+  }
+
   const activeDialog = dialog ?? requestedDialog;
 
   function notify(message: string, tone: ToastTone = "success") {
@@ -487,9 +513,17 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
           <>
             <ProductHeader
               isOwner={isOwner}
+              onAdjust={(trigger) => {
+                setReturnFocus(trigger);
+                setDialog("adjust");
+              }}
               onArchive={(trigger) => {
                 setReturnFocus(trigger);
                 setDialog("archive");
+              }}
+              onRestock={(trigger) => {
+                setReturnFocus(trigger);
+                setDialog("restock");
               }}
               onRestore={(trigger) => {
                 setReturnFocus(trigger);
@@ -517,13 +551,19 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
 
             <SummaryCards isOwner={isOwner} product={product} />
             <DescriptionSection description={product.description} />
-            <HistoryTabs onTabChange={handleTabChange} tab={tab} />
+            <HistoryTabs
+              isOwner={isOwner}
+              onTabChange={handleTabChange}
+              product={product}
+              tab={tab}
+            />
           </>
         ) : null}
       </div>
 
       {product && activeDialog === "archive" ? (
         <ArchiveProductDialog
+          onAdjustStock={() => setDialog("adjust")}
           onArchived={(message) => {
             closeDialog();
             notify(message);
@@ -543,6 +583,30 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
             closeDialog();
             notify(message);
           }}
+          product={product}
+          returnFocus={returnFocus}
+        />
+      ) : null}
+
+      {product && activeDialog === "restock" ? (
+        <RestockDialog
+          onClose={closeDialog}
+          onRestocked={(message) => {
+            closeDialog();
+            notify(message);
+          }}
+          product={product}
+          returnFocus={returnFocus}
+        />
+      ) : null}
+
+      {product && activeDialog === "adjust" ? (
+        <AdjustStockDialog
+          onAdjusted={(message) => {
+            closeDialog();
+            notify(message);
+          }}
+          onClose={closeDialog}
           product={product}
           returnFocus={returnFocus}
         />

@@ -186,18 +186,19 @@ describe("inventory list — Owner", () => {
 
     expect(within(menu).getByRole("menuitem", { name: "View details" })).toBeEnabled();
     expect(within(menu).getByRole("menuitem", { name: "Edit product" })).toBeEnabled();
-    expect(within(menu).getByRole("menuitem", { name: /Restock/ })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    expect(within(menu).getByRole("menuitem", { name: /Adjust stock/ })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    expect(within(menu).getByRole("menuitem", { name: "Restock" })).toBeEnabled();
+    expect(within(menu).getByRole("menuitem", { name: "Adjust stock" })).toBeEnabled();
     expect(within(menu).getByRole("menuitem", { name: "Archive" })).toBeEnabled();
 
     await user.click(within(menu).getByRole("menuitem", { name: "Edit product" }));
     expect(routerMock.push).toHaveBeenCalledWith("/inventory/product-chibi-tote-bag/edit");
+
+    await user.click(within(table).getByRole("button", { name: "Actions for Chibi Tote Bag" }));
+    const restockMenu = await screen.findByRole("menu");
+    await user.click(within(restockMenu).getByRole("menuitem", { name: "Restock" }));
+    expect(routerMock.push).toHaveBeenCalledWith(
+      "/inventory/product-chibi-tote-bag?action=restock",
+    );
   });
 
   it("opens the archive dialog deep link and restores an archived row from the menu", async () => {
@@ -267,10 +268,13 @@ describe("inventory list — Staff", () => {
     await user.click(within(table).getByRole("button", { name: "Actions for Chibi Tote Bag" }));
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByRole("menuitem", { name: "View details" })).toBeEnabled();
-    expect(within(menu).getByRole("menuitem", { name: /Adjust stock/ })).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "Adjust stock" })).toBeEnabled();
     expect(within(menu).queryByRole("menuitem", { name: /Edit product/ })).not.toBeInTheDocument();
     expect(within(menu).queryByRole("menuitem", { name: /Restock/ })).not.toBeInTheDocument();
     expect(within(menu).queryByRole("menuitem", { name: /Archive/ })).not.toBeInTheDocument();
+
+    await user.click(within(menu).getByRole("menuitem", { name: "Adjust stock" }));
+    expect(routerMock.push).toHaveBeenCalledWith("/inventory/product-chibi-tote-bag?action=adjust");
   });
 
   it("drops an archived deep link, explains why and requests the normal list", async () => {

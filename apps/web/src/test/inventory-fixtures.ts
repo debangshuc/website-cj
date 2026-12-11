@@ -3,6 +3,10 @@ import type {
   ListMeta,
   Product,
   ProductListResponse,
+  ProductSaleLine,
+  ProductSalesListResponse,
+  StockMovement,
+  StockMovementListResponse,
 } from "@/features/inventory/types";
 
 const CATEGORIES = {
@@ -122,5 +126,83 @@ export function productListResponse(
       ...options.meta,
     }),
     summary: options.summary ?? (options.staff ? STAFF_SUMMARY : OWNER_SUMMARY),
+  };
+}
+
+export function makeMovement(
+  overrides: Partial<StockMovement> & Pick<StockMovement, "movement_type" | "quantity_delta">,
+): StockMovement {
+  return {
+    id: `movement-${overrides.movement_type}-${Math.abs(overrides.quantity_delta)}`,
+    balance_after: 42,
+    unit_cost_paise: null,
+    reason: null,
+    note: null,
+    sale_id: null,
+    sale_code: null,
+    created_by_name: "Owner Name",
+    created_at: "2026-12-11T09:30:00Z",
+    ...overrides,
+  };
+}
+
+/** Mirrors the Staff serialization: the unit cost field is absent. */
+export function staffMovement(movement: StockMovement): StockMovement {
+  const copy = { ...movement };
+  delete copy.unit_cost_paise;
+  return copy;
+}
+
+export function movementListResponse(
+  movements: StockMovement[],
+  options: { meta?: Partial<ListMeta>; staff?: boolean } = {},
+): StockMovementListResponse {
+  return {
+    data: options.staff ? movements.map(staffMovement) : movements,
+    meta: makeMeta({
+      total: movements.length,
+      total_pages: movements.length === 0 ? 0 : 1,
+      ...options.meta,
+    }),
+  };
+}
+
+export function makeSaleLine(
+  overrides: Partial<ProductSaleLine> &
+    Pick<ProductSaleLine, "quantity" | "unit_price_paise" | "line_total_paise">,
+): ProductSaleLine {
+  return {
+    id: `sale-line-${overrides.quantity}-${overrides.unit_price_paise}`,
+    sale_id: "sale-1",
+    sale_code: "RC-000174",
+    sold_at: "2026-12-11T10:00:00Z",
+    status: "completed",
+    unit_cost_paise: 18000,
+    line_cost_paise: 18000 * overrides.quantity,
+    line_profit_paise: overrides.line_total_paise - 18000 * overrides.quantity,
+    ...overrides,
+  };
+}
+
+/** Mirrors the Staff serialization: cost and profit fields are absent. */
+export function staffSaleLine(line: ProductSaleLine): ProductSaleLine {
+  const copy = { ...line };
+  delete copy.unit_cost_paise;
+  delete copy.line_cost_paise;
+  delete copy.line_profit_paise;
+  return copy;
+}
+
+export function salesListResponse(
+  lines: ProductSaleLine[],
+  options: { meta?: Partial<ListMeta>; staff?: boolean } = {},
+): ProductSalesListResponse {
+  return {
+    data: options.staff ? lines.map(staffSaleLine) : lines,
+    meta: makeMeta({
+      total: lines.length,
+      total_pages: lines.length === 0 ? 0 : 1,
+      ...options.meta,
+    }),
   };
 }

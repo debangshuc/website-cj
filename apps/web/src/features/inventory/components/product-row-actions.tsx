@@ -22,20 +22,15 @@ import {
 import type { UserRole } from "@/features/auth/types";
 import type { Product } from "../types";
 
-function SoonLabel() {
-  return <span className="ml-auto text-helper font-normal text-ink-subtle">Soon</span>;
-}
-
 export interface ProductRowActionsProps {
   product: Product;
   role: UserRole;
 }
 
 /**
- * Row actions from 08-screens/03-inventory.md §6. View, edit, archive and
- * restore are live; restock and adjust stay disabled until FE-INV-03. Archive
- * and restore open their dialog on the detail route so the blocked-with-stock
- * explanation lives in one place.
+ * Row actions from 08-screens/03-inventory.md §6. Restock and adjust open
+ * their dialogs on the detail route so the product context, live previews and
+ * query invalidation live in one place.
  */
 export function ProductRowActions({ product, role }: ProductRowActionsProps) {
   const router = useRouter();
@@ -73,20 +68,21 @@ export function ProductRowActions({ product, role }: ProductRowActionsProps) {
             >
               Edit product
             </DropdownMenuItem>
-            <DropdownMenuItem disabled icon={<PackagePlus aria-hidden="true" className="size-4" />}>
+            <DropdownMenuItem
+              icon={<PackagePlus aria-hidden="true" className="size-4" />}
+              onSelect={() => router.push(`${detailHref}?action=restock`)}
+            >
               Restock
-              <SoonLabel />
             </DropdownMenuItem>
           </>
         ) : null}
 
         {!archived || product.stock_quantity > 0 ? (
           <DropdownMenuItem
-            disabled
             icon={<SlidersHorizontal aria-hidden="true" className="size-4" />}
+            onSelect={() => router.push(`${detailHref}?action=adjust`)}
           >
             Adjust stock
-            <SoonLabel />
           </DropdownMenuItem>
         ) : null}
 

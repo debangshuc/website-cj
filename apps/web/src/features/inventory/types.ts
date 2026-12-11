@@ -99,6 +99,84 @@ export interface SkuSuggestion {
   sku: string;
 }
 
+/** `GET /products/{id}/movements` (06-api-contract.md §8). */
+export const MOVEMENT_TYPES = ["stock_in", "sale", "void", "adjustment"] as const;
+export type MovementType = (typeof MOVEMENT_TYPES)[number];
+
+export const ADJUSTMENT_REASONS = [
+  "damage",
+  "count_correction",
+  "customer_return",
+  "sample",
+  "other",
+] as const;
+export type AdjustmentReason = (typeof ADJUSTMENT_REASONS)[number];
+
+export interface StockMovement {
+  id: string;
+  movement_type: MovementType;
+  quantity_delta: number;
+  balance_after: number;
+  /** Owner-only field; absent from Staff responses entirely. */
+  unit_cost_paise?: number | null;
+  reason: AdjustmentReason | null;
+  note: string | null;
+  sale_id: string | null;
+  sale_code: string | null;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface StockMovementListResponse {
+  data: StockMovement[];
+  meta: ListMeta;
+}
+
+export interface StockInInput {
+  quantity: number;
+  unit_cost_paise: number;
+  note?: string | null;
+}
+
+export interface StockAdjustmentInput {
+  quantity_delta: number;
+  reason: AdjustmentReason;
+  note?: string | null;
+}
+
+/** `POST /products/{id}/stock-in` and `/adjustments` response. */
+export interface StockMutationResponse {
+  product: Product;
+  movement: StockMovement;
+}
+
+/**
+ * Product sales history line. The API contract names the endpoint but not the
+ * exact item shape (06-api-contract.md §8); this matches the sale item
+ * snapshots in §10 so BE-SAL-02 can implement it without a second round trip.
+ * Cost and profit are absent for Staff.
+ */
+export type SaleLineStatus = "completed" | "void";
+
+export interface ProductSaleLine {
+  id: string;
+  sale_id: string;
+  sale_code: string;
+  sold_at: string;
+  quantity: number;
+  unit_price_paise: number;
+  line_total_paise: number;
+  status: SaleLineStatus;
+  unit_cost_paise?: number;
+  line_cost_paise?: number;
+  line_profit_paise?: number;
+}
+
+export interface ProductSalesListResponse {
+  data: ProductSaleLine[];
+  meta: ListMeta;
+}
+
 /** URL state for the inventory list (`q`, `category`, `stock`, `sort`, `page`, `size`). */
 export interface InventoryQuery {
   q: string;

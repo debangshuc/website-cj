@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { makeProduct } from "@/test/inventory-fixtures";
-import { stockQuantityLabel, stockStatusInfo } from "./stock";
+import {
+  MAX_STOCK_QUANTITY,
+  adjustmentReasonLabel,
+  formatStockDelta,
+  movementTypeInfo,
+  parseStockQuantity,
+  stockQuantityLabel,
+  stockStatusInfo,
+} from "./stock";
 
 describe("stock status rules", () => {
   it("maps active stock to in, low and out", () => {
@@ -29,5 +37,33 @@ describe("stock status rules", () => {
       stockQuantityLabel(makeProduct({ name: "Low", stock_quantity: 3, low_stock_threshold: 5 })),
     ).toBe("3 / 5");
     expect(stockQuantityLabel(makeProduct({ name: "In", stock_quantity: 10 }))).toBe("10");
+  });
+});
+
+describe("stock operation helpers", () => {
+  it("parses whole quantities inside the allowed range", () => {
+    expect(parseStockQuantity("24")).toBe(24);
+    expect(parseStockQuantity(" 1 ")).toBe(1);
+    expect(parseStockQuantity(String(MAX_STOCK_QUANTITY))).toBe(MAX_STOCK_QUANTITY);
+  });
+
+  it("rejects empty, fractional, negative and out-of-range quantities", () => {
+    for (const value of ["", "0", "-1", "1.5", "abc", String(MAX_STOCK_QUANTITY + 1)]) {
+      expect(parseStockQuantity(value)).toBeNull();
+    }
+  });
+
+  it("formats signed deltas and readable movement metadata", () => {
+    expect(formatStockDelta(24)).toBe("+24");
+    expect(formatStockDelta(-2)).toBe("-2");
+    expect(movementTypeInfo("stock_in")).toMatchObject({ label: "Stock in", tone: "sage" });
+    expect(movementTypeInfo("sale")).toMatchObject({ label: "Sale", tone: "slate" });
+    expect(movementTypeInfo("void")).toMatchObject({ label: "Void", outline: true });
+    expect(movementTypeInfo("adjustment")).toMatchObject({
+      label: "Adjustment",
+      tone: "ochre",
+    });
+    expect(adjustmentReasonLabel("count_correction")).toBe("Count correction");
+    expect(adjustmentReasonLabel("customer_return")).toBe("Customer return");
   });
 });

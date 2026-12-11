@@ -4,8 +4,13 @@ import type {
   Product,
   ProductCreateInput,
   ProductListResponse,
+  ProductSalesListResponse,
   ProductUpdateInput,
   SkuSuggestion,
+  StockAdjustmentInput,
+  StockInInput,
+  StockMovementListResponse,
+  StockMutationResponse,
 } from "./types";
 
 const PRODUCTS_PATH = "/products";
@@ -132,4 +137,60 @@ export function uploadProductImage(
 
 export async function removeProductImage(api: ApiClient, id: string): Promise<void> {
   await api.request<void>(`${productPath(id)}/image`, { method: "DELETE" });
+}
+
+function historyParams(page: number, pageSize: number): URLSearchParams {
+  return new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+}
+
+/** Owner-only. The server also guards the role. */
+export function stockInProduct(
+  api: ApiClient,
+  id: string,
+  input: StockInInput,
+): Promise<StockMutationResponse> {
+  return api.request<StockMutationResponse>(`${productPath(id)}/stock-in`, {
+    method: "POST",
+    body: input,
+  });
+}
+
+/** Owner + Staff. The server returns a redacted product for Staff. */
+export function adjustProductStock(
+  api: ApiClient,
+  id: string,
+  input: StockAdjustmentInput,
+): Promise<StockMutationResponse> {
+  return api.request<StockMutationResponse>(`${productPath(id)}/adjustments`, {
+    method: "POST",
+    body: input,
+  });
+}
+
+/** The envelope carries `meta` beside `data`, so it must not be unwrapped. */
+export function listProductMovements(
+  api: ApiClient,
+  id: string,
+  page: number,
+  pageSize: number,
+): Promise<StockMovementListResponse> {
+  const query = historyParams(page, pageSize).toString();
+
+  return api.request<StockMovementListResponse>(`${productPath(id)}/movements?${query}`, {
+    returnEnvelope: true,
+  });
+}
+
+/** Product sales history; role-aware cost fields and pagination. */
+export function listProductSales(
+  api: ApiClient,
+  id: string,
+  page: number,
+  pageSize: number,
+): Promise<ProductSalesListResponse> {
+  const query = historyParams(page, pageSize).toString();
+
+  return api.request<ProductSalesListResponse>(`${productPath(id)}/sales?${query}`, {
+    returnEnvelope: true,
+  });
 }
