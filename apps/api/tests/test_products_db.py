@@ -182,6 +182,16 @@ async def test_repository_round_trip_against_local_postgres(session: AsyncSessio
     locked = await repository.lock_by_ids([opening.id])
     assert [row.id for row in locked] == [opening.id]
 
+    image_path = f"products/{opening.id}/{uuid4().hex}.webp"
+    with_image = await repository.set_image_path(
+        opening.id,
+        image_path,
+        actor_id=actor_id,
+    )
+    assert with_image is not None and with_image.image_path == image_path
+    cleared = await repository.set_image_path(opening.id, None, actor_id=actor_id)
+    assert cleared is not None and cleared.image_path is None
+
     archived = await repository.set_active(
         zero_record.id,
         is_active=False,

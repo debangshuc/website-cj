@@ -268,6 +268,24 @@ class FakeProductRepository:
             }
         )
 
+    async def set_image_path(
+        self,
+        product_id: UUID,
+        image_path: str | None,
+        *,
+        actor_id: UUID,
+    ) -> ProductRecord | None:
+        current = self.products.get(product_id)
+        if current is None:
+            return None
+        updated = replace(
+            current,
+            image_path=image_path,
+            updated_at=self._next_timestamp(),
+        )
+        self.products[product_id] = updated
+        return updated
+
     async def lock_by_ids(self, product_ids: list[UUID]) -> list[ProductRecord]:
         return sorted(
             (

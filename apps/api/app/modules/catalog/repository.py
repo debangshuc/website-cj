@@ -462,6 +462,33 @@ class SqlProductRepository:
             },
         )
 
+    async def set_image_path(
+        self,
+        product_id: UUID,
+        image_path: str | None,
+        *,
+        actor_id: UUID,
+    ) -> ProductRecord | None:
+        result = await self._session.execute(
+            text(
+                """
+                update public.products
+                   set image_path = :image_path,
+                       updated_by = :actor_id
+                 where id = :product_id
+                returning id
+                """
+            ),
+            {
+                "product_id": product_id,
+                "image_path": image_path,
+                "actor_id": actor_id,
+            },
+        )
+        if result.scalar_one_or_none() is None:
+            return None
+        return await self.get_by_id(product_id)
+
     async def lock_by_ids(self, product_ids: Sequence[UUID]) -> list[ProductRecord]:
         """Lock products in ascending id order for a stock mutation."""
         if not product_ids:

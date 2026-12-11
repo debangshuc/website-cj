@@ -1,9 +1,12 @@
 "use client";
 
 import { createContext } from "react";
+import type { ApiClient } from "@/lib/api";
 import type { AuthProfile, AuthState } from "./types";
 
 export interface AuthContextValue extends AuthState {
+  /** Shared authenticated client; feature modules never build their own tokens. */
+  api: ApiClient;
   signIn(email: string, password: string): Promise<AuthProfile>;
   signOut(): Promise<void>;
   retry(): Promise<void>;

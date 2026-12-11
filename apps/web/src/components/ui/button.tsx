@@ -2,7 +2,7 @@
 
 import { Slot } from "@radix-ui/react-slot";
 import { LoaderCircle } from "lucide-react";
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "link";
@@ -27,7 +27,7 @@ const sizes: Record<ButtonSize, string> = {
   lg: "h-12 px-5 text-body",
 };
 
-export interface ButtonProps extends ComponentPropsWithoutRef<"button"> {
+export interface ButtonProps extends ComponentProps<"button"> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   loading?: boolean;

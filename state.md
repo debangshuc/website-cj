@@ -10,10 +10,10 @@
 > Update this file as part of every ticket.
 
 **Last updated:** 2026-12-11
-**Current phase:** Phase 1 — Catalog & inventory
-**Current focus:** BE-CAT-02/INV-01 Done; next pair BE-CAT-03 + FE-CAT-01
-**Next up:** BE-CAT-03 product images and FE-CAT-01 categories page (parallel)
-**Application code:** categories and stock backend integrated
+**Current phase:** Phase 1 — Catalog & inventory (paused after FE-CAT-01/BE-CAT-03)
+**Current focus:** FE-CAT-01 Done; BE-CAT-03 Review pending hosted bucket script; paused per Owner
+**Next up:** FE-INV-01 + BE-SAL-01 on resume
+**Application code:** categories UI integrated; product images code integrated
 **Plan:** local-only `docs/implementation-plan.md` (intentionally not versioned)
 **Specs:** local-only `docs/specs/README.md` (intentionally not versioned)
 
@@ -99,9 +99,9 @@ Status values: `Todo`, `In progress`, `Blocked`, `Review`, `Done`.
 | FND-08 | CI, env & local dev docs | OPS | Done | FND-01, FND-02, FND-03 | subagent FND-08 | 2026-12-08 | independent verified; CI PG18 pinned; root workspace integrated |
 | BE-CAT-01 | Categories backend | BE | Done | BE-CAT-02, FND-02, FND-03, FND-05 | subagent BE-CAT-01 | 2026-12-11 | independently verified; 187 tests + DB 189; integrated |
 | BE-CAT-02 | Products backend | BE | Done | FND-02, FND-03, FND-05 | subagent BE-CAT-02 | 2026-12-11 | code+local verified; hosted migrations/checks passed |
-| BE-CAT-03 | Product images backend | BE | Todo | BE-CAT-02 | — | — | — |
+| BE-CAT-03 | Product images backend | BE | Review | BE-CAT-02 | subagent BE-CAT-03 | 2026-12-11 | code+local verified; hosted bucket SQL pending |
 | BE-INV-01 | Stock backend | BE | Done | BE-CAT-02 | subagent BE-INV-01 | 2026-12-11 | independently verified; 185 tests + DB 188; integrated |
-| FE-CAT-01 | Categories page | FE | Todo | FND-07, BE-CAT-01 | — | — | — |
+| FE-CAT-01 | Categories page | FE | Done | FND-07, BE-CAT-01 | subagent FE-CAT-01 | 2026-12-11 | independently verified; 167 tests; browser visual to QA-03 |
 | FE-INV-01 | Inventory list | FE | Todo | FND-07, BE-CAT-02 | — | — | — |
 | FE-INV-02 | Product detail & form | FE | Todo | FND-07, BE-CAT-02, BE-CAT-03 | — | — | — |
 | FE-INV-03 | Stock operations & history | FE | Todo | FE-INV-02, BE-INV-01 | — | — | — |
@@ -357,6 +357,14 @@ Append-only. Record actual commands and observed results, not intentions.
 | 2026-12-11 | BE-INV-01 | Independent verification | Pass | 185/188 tests; stock-in/adjustment/redaction/concurrency verified; no migration |
 | 2026-12-11 | BE-CAT-01 + BE-INV-01 | Combined integration | Pass | API 214 tests; reconcile 0 rows; CAT/INV checks pass after deterministic check fix |
 | 2026-12-11 | BE-INV-01 | Smoke-check determinism fix | Pass | Explicit created_at on same-transaction movements; `BE-INV-01 checks passed` |
+| 2026-12-11 | BE-CAT-03 | Implementer verification | Pass | 244 tests; image pipeline/fake storage/quota/owner guards; local PG reset |
+| 2026-12-11 | BE-CAT-03 | Independent verification | Pass (code) | 244 tests; pipeline/EXIF/resize/WebP/quota/delete/secret scan; hosted bucket pending |
+| 2026-12-11 | BE-CAT-03 | Integration + config cap | Pass | 248 API tests; MAX_IMAGE_BYTES upper bound tightened to 1 MB; bucket SQL hosted-only |
+| 2026-12-11 | BE-CAT-03 | Hosted bucket sign-off | Pending | Run product_images_bucket.sql + verify_product_images_bucket.sql in new project |
+| 2026-12-11 | FE-CAT-01 | Implementer verification | Pass | 167 tests; categories flows/states/guard/dialogs; build |
+| 2026-12-11 | FE-CAT-01 | Independent verification | Pass (browser gap) | 167 tests; categories/role/focus/axe; 360–1440 visual deferred to QA-03 |
+| 2026-12-11 | FE-CAT-01 | Integration | Pass | 167 web tests + build; categories page merged |
+| 2026-12-11 | — | Paused after FE-CAT-01/BE-CAT-03 | Paused | Owner instruction; BE-CAT-03 bucket sign-off remains |
 | 2026-12-09 | — | Foundation pause | Paused | Owner instructed pause after FND-06; FND-07 remains Todo |
 | 2026-12-08 | FND-04 | Design-system QA note | Deferred | `/design-system` is signed-out reachable and must be gated/removed before production |
 | 2026-12-08 | FND-02 | Independent verification (fresh agent) | Pass | uv sync, ruff, format, mypy, 23 tests; live /health, /health/ready 200/503, 404/405, CORS, docs gating, secret scan |
@@ -410,6 +418,8 @@ Append-only summaries of meaningful changes.
 - BE-ADM-02 gaps: no automated DB integration harness, ban/unban and invite are not atomic with Supabase Auth, `INVITE_NOT_PENDING` is a new 409 code not yet in the API contract table, and the 60s resend throttle is UI-only.
 - BE-CAT-01 risk: product creation validates category existence but not `is_active`; pickers hide inactive categories. Track for FE/product-form hardening.
 - BE-INV-01 adds no migration; movement history `sale_code` stays null until BE-SAL-02.
+- BE-CAT-03 risks: raw source cap is 10 MB, processed cap 1 MB; no transport-level body limit or per-user upload rate limit yet; public bucket read also permits object listing; concurrent replaces can orphan an object; hosted bucket script still needs Owner execution.
+- FE-CAT-01 browser visual/contrast evidence at 360/768/1024/1440 remains deferred to QA-03; jsdom axe disables color-contrast.
 
 ---
 

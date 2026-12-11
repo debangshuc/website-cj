@@ -36,10 +36,11 @@ def _settings(request: Request) -> Settings:
 
 
 def _image_base_url(request: Request) -> str | None:
-    base = _settings(request).supabase_url.strip().rstrip("/")
+    settings = _settings(request)
+    base = settings.supabase_url.strip().rstrip("/")
     if not base:
         return None
-    return f"{base}/storage/v1/object/public/product-images"
+    return f"{base}/storage/v1/object/public/{settings.storage_bucket}"
 
 
 def _list_meta(page: int, page_size: int, total: int) -> ListMeta:

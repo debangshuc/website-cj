@@ -61,6 +61,13 @@ class Settings(BaseSettings):
     supabase_admin_timeout_seconds: float = Field(default=10.0, gt=0, le=30)
     web_app_url: str = "http://localhost:3000"
 
+    # Supabase Storage (product images, later the business logo). The bucket is
+    # public-read; only the backend service role writes. 1 GB is the storage budget.
+    storage_bucket: str = "product-images"
+    max_image_bytes: int = Field(default=1_048_576, ge=1024, le=1_048_576)
+    storage_limit_bytes: int = Field(default=1_073_741_824, ge=1_048_576)
+    supabase_storage_timeout_seconds: float = Field(default=10.0, gt=0, le=30)
+
     @field_validator("log_level")
     @classmethod
     def _validate_log_level(cls, value: str) -> str:
@@ -69,6 +76,14 @@ class Settings(BaseSettings):
         if level not in allowed:
             raise ValueError(f"LOG_LEVEL must be one of {sorted(allowed)}")
         return level
+
+    @field_validator("storage_bucket")
+    @classmethod
+    def _validate_storage_bucket(cls, value: str) -> str:
+        bucket = value.strip()
+        if not bucket:
+            raise ValueError("STORAGE_BUCKET must not be empty")
+        return bucket
 
     @model_validator(mode="after")
     def _validate_cors(self) -> Settings:

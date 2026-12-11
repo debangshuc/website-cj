@@ -488,6 +488,7 @@ export function AuthProvider({ children, client, apiBaseUrl }: AuthProviderProps
   const value = useMemo<AuthContextValue>(
     () => ({
       ...state,
+      api,
       signIn,
       signOut,
       retry,
@@ -498,6 +499,7 @@ export function AuthProvider({ children, client, apiBaseUrl }: AuthProviderProps
       hasPermission,
     }),
     [
+      api,
       state,
       signIn,
       signOut,

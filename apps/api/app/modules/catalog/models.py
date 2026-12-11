@@ -193,6 +193,14 @@ class ProductRepository(Protocol):
         require_zero_stock: bool = False,
     ) -> ProductRecord | None: ...
 
+    async def set_image_path(
+        self,
+        product_id: UUID,
+        image_path: str | None,
+        *,
+        actor_id: UUID,
+    ) -> ProductRecord | None: ...
+
     async def insert_opening_stock_movement(
         self,
         *,
