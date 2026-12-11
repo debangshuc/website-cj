@@ -1,4 +1,4 @@
-"""Request and response schemas for `POST /sales` (06-api-contract.md §10).
+"""Request and response schemas for the sales endpoints (06-api-contract.md §10).
 
 Owner and Staff responses are separate models so Staff responses omit `unit_cost_paise`,
 `total_cost_paise`, `gross_profit_paise` and every line cost/profit field entirely rather
@@ -27,6 +27,8 @@ MAX_CUSTOMER_NAME_LENGTH = 120
 MAX_CUSTOMER_PHONE_LENGTH = 20
 MAX_SALE_NOTE_LENGTH = 500
 MAX_SEARCH_LENGTH = 100
+MIN_VOID_REASON_LENGTH = 3
+MAX_VOID_REASON_LENGTH = 300
 
 
 def _optional_text(value: str | None, *, max_length: int, message: str) -> str | None:
@@ -98,6 +100,24 @@ class SaleCreate(BaseModel):
             max_length=MAX_SALE_NOTE_LENGTH,
             message="Note is too long.",
         )
+
+
+class SaleVoid(BaseModel):
+    """`POST /sales/{id}/void` payload (06-api-contract.md §10)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str
+
+    @field_validator("reason")
+    @classmethod
+    def _void_reason(cls, value: str) -> str:
+        text = value.strip()
+        if len(text) < MIN_VOID_REASON_LENGTH:
+            raise ValueError("Add a reason of at least 3 characters.")
+        if len(text) > MAX_VOID_REASON_LENGTH:
+            raise ValueError("Add a reason of 300 characters or fewer.")
+        return text
 
 
 class SaleItemBase(BaseModel):
@@ -351,6 +371,8 @@ def staff_sale_summary(record: SaleSummaryRecord) -> SaleListSummary:
 __all__ = [
     "MAX_SALE_ITEMS",
     "MAX_SEARCH_LENGTH",
+    "MAX_VOID_REASON_LENGTH",
+    "MIN_VOID_REASON_LENGTH",
     "Sale",
     "SaleCreate",
     "SaleDetail",
@@ -359,6 +381,7 @@ __all__ = [
     "SaleLineCreate",
     "SaleListEnvelope",
     "SaleListItem",
+    "SaleVoid",
     "StaffSale",
     "StaffSaleEnvelope",
     "StaffSaleListEnvelope",

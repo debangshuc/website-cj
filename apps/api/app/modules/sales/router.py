@@ -3,7 +3,8 @@
 Both Owner and Staff can record and read sales. Responses are role-aware: Owner sees
 cost and profit fields, Staff receives totals only. Listing supports search, IST date
 range, payment/status/product filters, allowlisted sort and pagination; the summary
-always excludes voided sales.
+always excludes voided sales. Voiding is Owner-only and one-way; it returns the voided
+sale with its stored totals and lines intact.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from app.modules.sales.schemas import (
     SaleDetailEnvelope,
     SaleEnvelope,
     SaleListEnvelope,
+    SaleVoid,
     StaffSaleEnvelope,
     StaffSaleListEnvelope,
     owner_sale_summary,
@@ -111,6 +113,21 @@ async def get_sale(
     if user.is_owner:
         return SaleDetailEnvelope(data=sale_detail_out(sale))
     return StaffSaleEnvelope(data=staff_sale_out(sale))
+
+
+@router.post(
+    "/{sale_id}/void",
+    response_model=SaleEnvelope,
+    summary="Void a completed sale and restore its stock (Owner only)",
+)
+async def void_sale(
+    sale_id: UUID,
+    payload: SaleVoid,
+    user: CurrentUserDep,
+    service: SalesServiceDep,
+) -> SaleEnvelope:
+    sale = await service.void_sale(user, sale_id, payload)
+    return SaleEnvelope(data=sale_out(sale))
 
 
 @router.post(

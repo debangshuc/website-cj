@@ -1,4 +1,4 @@
-"""Sales service: create sale transaction, snapshots, idempotency and stock ledger.
+"""Sales service: create/void transaction, snapshots, idempotency and stock ledger.
 
 `POST /sales` is one transaction (05-data-model.md §7.1, 09-business-rules.md §5.2):
 
@@ -13,6 +13,13 @@
 Any failure rolls back the whole unit of work: there is no partial sale. Retries are
 made safe by the unique `client_reference`; a replay returns the stored sale and a
 changed payload returns `409 IDEMPOTENCY_CONFLICT`.
+
+`POST /sales/{id}/void` is one transaction (05-data-model.md §7.2, 09-business-rules.md
+§5.7): lock the sale, reject a repeat, lock every affected product in ascending id
+order, block archived products before touching stock, add the sold quantities back,
+append one positive `void` movement per line tied to the sale, mark the sale void with
+its reason, write `sale.voided` and commit. Void is one-way in v1; it never restores
+stock twice.
 """
 
 from __future__ import annotations
@@ -51,8 +58,9 @@ from app.modules.sales.models import (
     SaleSort,
     SalesRepository,
     SaleStatus,
+    SaleVoidUpdate,
 )
-from app.modules.sales.schemas import MAX_SALE_ITEMS, MAX_SEARCH_LENGTH, SaleCreate
+from app.modules.sales.schemas import MAX_SALE_ITEMS, MAX_SEARCH_LENGTH, SaleCreate, SaleVoid
 
 MAX_SALE_TOTAL_PAISE = 1_000_000_000_000
 FUTURE_SALE_TOLERANCE = timedelta(minutes=5)
@@ -167,6 +175,121 @@ class SalesService:
                 raise
             return _replay(existing, payload)
         return result
+
+    async def void_sale(self, user: CurrentUser, sale_id: UUID, payload: SaleVoid) -> SaleRecord:
+        """Void a completed sale, restoring stock and excluding it from aggregates."""
+        require_permission(user, "sales.void")
+        reason = payload.reason
+        voided_at = utcnow()
+
+        async with self._mutation():
+            sale = await self._repository.lock_sale(sale_id)
+            if sale is None:
+                raise ApiError("NOT_FOUND", "Sale not found.")
+            if sale.status == "void":
+                raise ApiError("SALE_ALREADY_VOID", "This sale was already voided.")
+
+            products = await self._void_products(sale)
+
+            # Stock is restored with the products still locked, in ascending id
+            # order. The sale row lock means only one void can get here.
+            quantities = {item.product_id: item.quantity for item in sale.items}
+            for product in products:
+                quantity = quantities[product.id]
+                balance_after = product.stock_quantity + quantity
+                updated = await self._inventory.apply_stock_change(
+                    product.id,
+                    stock_quantity=balance_after,
+                    purchase_price_paise=None,
+                    actor_id=user.id,
+                )
+                if updated is None:
+                    raise ApiError("NOT_FOUND", "One or more products no longer exist.")
+                await self._inventory.insert_movement(
+                    MovementInsert(
+                        product_id=product.id,
+                        movement_type="void",
+                        quantity_delta=quantity,
+                        balance_after=balance_after,
+                        unit_cost_paise=None,
+                        reason=None,
+                        note=None,
+                        sale_id=sale.id,
+                        actor_id=user.id,
+                        actor_name=user.full_name,
+                    )
+                )
+
+            voided = await self._repository.void_sale(
+                sale.id,
+                SaleVoidUpdate(
+                    reason=reason,
+                    voided_at=voided_at,
+                    actor_id=user.id,
+                    actor_name=user.full_name,
+                ),
+            )
+            if voided is None:
+                # The row lock makes this unreachable unless a concurrent writer
+                # bypassed the service; never restore stock twice.
+                raise ApiError("SALE_ALREADY_VOID", "This sale was already voided.")
+
+            units = sum(quantities.values())
+            await self._activity.record(
+                ActivityEntry(
+                    actor_id=user.id,
+                    actor_name=user.full_name,
+                    action="sale.voided",
+                    entity_type="sale",
+                    entity_id=sale.id,
+                    summary=(
+                        f"Voided sale {sale.sale_code} ({units} unit{'s' if units != 1 else ''})"
+                    ),
+                    metadata={
+                        "sale_code": sale.sale_code,
+                        "item_count": len(sale.items),
+                        "units_count": units,
+                        "total_paise": sale.total_paise,
+                        "reason": reason,
+                    },
+                )
+            )
+        return voided
+
+    async def _void_products(self, sale: SaleRecord) -> list[ProductRecord]:
+        """Lock the sale's products and reject archived ones before any write."""
+        product_ids = sorted({item.product_id for item in sale.items}, key=str)
+        products = await self._repository.lock_products(product_ids)
+        locked = {product.id: product for product in products}
+
+        missing = [str(product_id) for product_id in product_ids if product_id not in locked]
+        if missing:
+            raise ApiError(
+                "NOT_FOUND",
+                "One or more products no longer exist.",
+                details={"product_ids": missing},
+            )
+
+        archived = [product for product in products if not product.is_active]
+        if archived:
+            raise ApiError(
+                "PRODUCT_ARCHIVED",
+                (
+                    "This sale contains archived products. Restore the product, void the "
+                    "sale, then adjust and archive it again."
+                ),
+                details={
+                    "items": [
+                        {
+                            "product_id": str(product.id),
+                            "product_name": product.name,
+                            "sku": product.sku,
+                        }
+                        for product in archived
+                    ]
+                },
+            )
+        return products
 
     async def _create(
         self,

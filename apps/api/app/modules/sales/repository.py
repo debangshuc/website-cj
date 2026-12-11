@@ -2,7 +2,7 @@
 
 Every method participates in the caller's transaction; `SalesService` decides when to
 commit so the sale, its lines, the stock update, the ledger rows and the activity entry
-stay atomic (05-data-model.md §7.1).
+stay atomic (05-data-model.md §7.1-7.2).
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ from app.modules.sales.models import (
     SaleRecord,
     SaleStatus,
     SaleSummaryRecord,
+    SaleVoidUpdate,
 )
 
 _SALE_COLUMNS = """
@@ -68,6 +69,10 @@ _ITEM_COLUMNS = """
 """
 
 _SELECT_SALE = text(f"select {_SALE_COLUMNS} from public.sales s where s.id = :sale_id")
+
+_SELECT_SALE_FOR_UPDATE = text(
+    f"select {_SALE_COLUMNS} from public.sales s where s.id = :sale_id for update of s"
+)
 
 _SELECT_SALE_BY_REFERENCE = text(
     f"select {_SALE_COLUMNS} from public.sales s where s.client_reference = :client_reference"
@@ -240,6 +245,48 @@ class SqlSalesRepository:
         if row is None:
             return None
         return _to_sale(row, await self._items(sale_id))
+
+    async def lock_sale(self, sale_id: UUID) -> SaleRecord | None:
+        """Lock the sale row so concurrent voids serialize (05-data-model.md §7.2)."""
+        result = await self._session.execute(
+            _SELECT_SALE_FOR_UPDATE,
+            {"sale_id": sale_id},
+        )
+        row = result.mappings().one_or_none()
+        if row is None:
+            return None
+        return _to_sale(row, await self._items(sale_id))
+
+    async def void_sale(self, sale_id: UUID, values: SaleVoidUpdate) -> SaleRecord | None:
+        """Mark a completed sale void and return it with its lines.
+
+        The `status = 'completed'` predicate makes the update a no-op if another
+        transaction voided the sale first; the caller maps that to `SALE_ALREADY_VOID`.
+        """
+        result = await self._session.execute(
+            text(
+                """
+                update public.sales
+                   set status = 'void',
+                       voided_at = :voided_at,
+                       voided_by = :actor_id,
+                       voided_by_name = :actor_name,
+                       void_reason = :reason
+                 where id = :sale_id and status = 'completed'
+                returning id
+                """
+            ),
+            {
+                "sale_id": sale_id,
+                "voided_at": values.voided_at,
+                "actor_id": values.actor_id,
+                "actor_name": values.actor_name,
+                "reason": values.reason,
+            },
+        )
+        if result.scalar_one_or_none() is None:
+            return None
+        return await self.get_by_id(sale_id)
 
     async def get_by_client_reference(self, client_reference: UUID) -> SaleRecord | None:
         result = await self._session.execute(

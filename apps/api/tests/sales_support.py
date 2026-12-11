@@ -1,8 +1,8 @@
-"""In-memory sales repository for `POST /sales` API tests.
+"""In-memory sales repository for sales API tests.
 
 The fake mirrors the repository contract rather than the SQL text. Real locking, unique
-constraints and transaction rollback are covered by `test_sales_db.py` against the
-disposable local PostgreSQL 18 cluster.
+constraints and transaction rollback are covered by `test_sales_db.py` /
+`test_sales_void_db.py` against the disposable local PostgreSQL 18 cluster.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from app.modules.sales.models import (
     SaleRecord,
     SaleSort,
     SaleSummaryRecord,
+    SaleVoidUpdate,
 )
 
 CASH_ID = UUID("cccccccc-cccc-4ccc-8ccc-ccccccccccc1")
@@ -83,6 +84,24 @@ class FakeSalesRepository:
 
     async def get_by_id(self, sale_id: UUID) -> SaleRecord | None:
         return self.sales.get(sale_id)
+
+    async def lock_sale(self, sale_id: UUID) -> SaleRecord | None:
+        return self.sales.get(sale_id)
+
+    async def void_sale(self, sale_id: UUID, values: SaleVoidUpdate) -> SaleRecord | None:
+        sale = self.sales.get(sale_id)
+        if sale is None or sale.status != "completed":
+            return None
+        voided = replace(
+            sale,
+            status="void",
+            voided_at=values.voided_at,
+            voided_by=values.actor_id,
+            voided_by_name=values.actor_name,
+            void_reason=values.reason,
+        )
+        self.sales[sale_id] = voided
+        return voided
 
     async def list_sales(self, filters: SaleFilters) -> SaleListResult:
         rows = [

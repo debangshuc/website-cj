@@ -1,8 +1,8 @@
 """Domain records and repository interface for sales (05-data-model.md §4.6-4.7).
 
 The repository owns SQL and row mapping; `SalesService` owns validation, row locking,
-totals, idempotency and the transaction boundary. Records are immutable snapshots so the
-create response can be built without a second identity-map refresh.
+totals, idempotency, voiding and the transaction boundary. Records are immutable
+snapshots so responses can be built without a second identity-map refresh.
 """
 
 from __future__ import annotations
@@ -160,12 +160,26 @@ class SaleItemInsert:
     line_profit_paise: int
 
 
+@dataclass(frozen=True, slots=True)
+class SaleVoidUpdate:
+    """Void metadata written once to a completed sale (05-data-model.md §7.2)."""
+
+    reason: str
+    voided_at: datetime
+    actor_id: UUID
+    actor_name: str
+
+
 class SalesRepository(Protocol):
     """Persistence boundary used by `SalesService`."""
 
     async def get_payment_method(self, payment_method_id: UUID) -> PaymentMethodRecord | None: ...
 
     async def get_by_id(self, sale_id: UUID) -> SaleRecord | None: ...
+
+    async def lock_sale(self, sale_id: UUID) -> SaleRecord | None: ...
+
+    async def void_sale(self, sale_id: UUID, values: SaleVoidUpdate) -> SaleRecord | None: ...
 
     async def list_sales(self, filters: SaleFilters) -> SaleListResult: ...
 
