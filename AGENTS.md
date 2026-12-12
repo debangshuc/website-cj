@@ -29,6 +29,9 @@
   verified in the Supabase SQL Editor (or an authorised linked CLI). Local PostgreSQL is a smoke
   check only.
 - No secrets in the repo, logs, fixtures or browser bundle.
+- **Never integrate worktrees with `robocopy /MIR` on `apps/api` or `apps/web`.** `/MIR` deletes
+  untracked destination files, including `apps/api/.env` and `apps/web/.env.local`. Use `/E` without
+  `/MIR`, or back up and restore `.env*` around any mirror. They stay untracked.
 - No applied migration edits; add a new migration.
 - Do not commit unless the user explicitly asks.
 - Run the ticket’s verification commands and record actual results in `state.md`.

@@ -279,6 +279,9 @@ Never point any environment at the legacy Supabase project.
   interface or MSW fixture; do not implement the other ticket.
 - Update this file if you discover a blocker, deviation or new dependency.
 - Do not edit `docs/references/`, applied migrations, or the specs silently.
+- **Preserve local env files when integrating worktrees.** `robocopy /MIR` deletes untracked
+  destination files (including `apps/api/.env` and `apps/web/.env.local`). Copy with `/E` without
+  `/MIR`, or back up `.env*` before any mirror and restore afterwards. Never commit them.
 
 ### Finishing
 
@@ -451,6 +454,7 @@ Append-only summaries of meaningful changes.
 - Receipt downloads are not activity-logged.
 - CSV exports are Owner-only and formula-injection-safe.
 - The new Supabase project is the only database target.
+- **Base-path mismatch (local run, 2026-12-12):** the API contract and `apps/web/.env.example` specify `/api/v1`, but the FastAPI app mounts routes at the root (`/me`, `/products`, …). Local web uses `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`. Fix the API prefix or add the deployment proxy before OPS-01.
 - FND-04 minor deviations to resolve in FND-07/QA-03: table header row uses 52px (spec 40px), disabled opacity is 60% in some inputs (spec 40%), some touch targets are below 44px, and loading button width is not pinned.
 - `/design-system` is a hidden QA route but is currently reachable signed-out; gate or remove it before production (FND-07/QA-03).
 - FND-06 known gaps: session expiry during a form redirects immediately (no in-memory form preservation), reset/invite token cases are session-based, and unauthorized navigation is not audit-logged. Acceptance is met; track for later hardening.
