@@ -23,8 +23,8 @@ export interface SaleRowActionsProps {
 
 /**
  * Row actions from 08-screens/05-sales.md §5. Both open the detail route with
- * an action intent: FE-SAL-03 handles void there, while receipt download is a
- * placeholder until FE-SAL-04.
+ * an action intent: the void deep link opens its dialog there, and the receipt
+ * deep link focuses the split download button (generation still needs a click).
  */
 export function SaleRowActions({ sale, isOwner }: SaleRowActionsProps) {
   const router = useRouter();

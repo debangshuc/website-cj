@@ -30,6 +30,7 @@ from app.modules.catalog.router import categories_router
 from app.modules.catalog.router import router as catalog_router
 from app.modules.exports.router import router as exports_router
 from app.modules.identity.router import router as identity_router
+from app.modules.insights.reports_router import router as reports_router
 from app.modules.insights.router import router as insights_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.sales.router import router as sales_router
@@ -90,6 +91,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(sales_router)
     application.include_router(exports_router)
     application.include_router(insights_router)
+    application.include_router(reports_router)
 
     return application
 

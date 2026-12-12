@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import type { ApiClient } from "@/lib/api";
 import {
   createSale,
+  getReceiptMeta,
   getSaleDetail,
   getSaleProductOption,
   listSalePaymentMethods,
@@ -24,6 +25,7 @@ export const salesQueryKeys = {
   products: (term: string, isOwner: boolean) =>
     ["sales", "product-options", { term, isOwner }] as const,
   product: (id: string) => ["sales", "product", id] as const,
+  receiptMeta: ["meta", "receipt"] as const,
 };
 
 /** Shared root so a stock conflict can refresh every picker result. */
@@ -54,6 +56,20 @@ export function useSaleDetail(api: ApiClient, id: string, options: { enabled?: b
     queryFn: () => getSaleDetail(api, id),
     enabled: (options.enabled ?? true) && id.length > 0,
     staleTime: 15_000,
+  });
+}
+
+/**
+ * Receipt header/footer comes from `/meta`, which is safe for both roles and
+ * cached briefly. A failure is surfaced only when the user asks for a PDF.
+ */
+export function useReceiptMeta(api: ApiClient, options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: salesQueryKeys.receiptMeta,
+    queryFn: () => getReceiptMeta(api),
+    enabled: options.enabled ?? true,
+    staleTime: 5 * 60_000,
+    retry: false,
   });
 }
 

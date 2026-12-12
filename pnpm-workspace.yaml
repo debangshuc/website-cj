@@ -5,6 +5,12 @@ allowBuilds:
   sharp: false
   unrs-resolver: false
 
+# pdf-parse only needs pdfjs for text/metadata; skipping its canvas dependency
+# keeps jsdom's optional canvas support out of the web unit-test environment.
+overrides:
+  "pdf-parse>@napi-rs/canvas": "-"
+  "@napi-rs/canvas:optional": "-"
+
 minimumReleaseAgeExclude:
   - "@tanstack/query-core@5.108.7"
   - "@tanstack/react-query@5.108.7"

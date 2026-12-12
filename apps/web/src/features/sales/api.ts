@@ -1,4 +1,5 @@
 import type { ApiClient } from "@/lib/api";
+import type { ReceiptMeta } from "./receipt-data";
 import type {
   CreatedSale,
   SaleCreateInput,
@@ -154,6 +155,28 @@ export async function saleCatalogueExists(api: ApiClient): Promise<boolean> {
  */
 export function createSale(api: ApiClient, input: SaleCreateInput): Promise<CreatedSale> {
   return api.request<CreatedSale>(SALES_PATH, { method: "POST", body: input });
+}
+
+/**
+ * Receipt display fields from `GET /meta` (06-api-contract.md §6). The API
+ * only returns active categories/payment methods here; the receipt uses the
+ * business and footer blocks and safely defaults when a string is empty.
+ */
+export async function getReceiptMeta(api: ApiClient): Promise<ReceiptMeta> {
+  const meta = await api.request<Partial<ReceiptMeta>>("/meta");
+
+  return {
+    business: {
+      business_name: meta?.business?.business_name ?? "Retro Chibi",
+      address: meta?.business?.address ?? null,
+      phone: meta?.business?.phone ?? null,
+      email: meta?.business?.email ?? null,
+      logo_url: meta?.business?.logo_url ?? null,
+    },
+    receipt: { receipt_footer: meta?.receipt?.receipt_footer ?? null },
+    timezone: meta?.timezone,
+    currency: meta?.currency,
+  };
 }
 
 /** `GET /sales/{id}` — owner and staff shapes differ by omitted cost fields. */

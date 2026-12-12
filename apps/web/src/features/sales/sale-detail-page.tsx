@@ -1,14 +1,15 @@
 "use client";
 
-import { Ban, ChevronLeft, Download } from "lucide-react";
+import { Ban, ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Toast,
+  ToastAction,
   ToastClose,
   ToastDescription,
   ToastProvider,
@@ -21,8 +22,10 @@ import { cn } from "@/lib/cn";
 import { formatDateTime, formatPaise } from "@/lib/format";
 import { isSaleNotFound } from "./errors";
 import { useSaleDetail } from "./hooks";
+import { ReceiptDownloadUnsupportedError } from "./receipt-download";
 import { formatMarginPercentValue, isSaleId, saleMarginPercent, saleUnits } from "./sale-detail";
 import type { SaleDetail } from "./types";
+import { ReceiptDownloadButton } from "./components/receipt-download-button";
 import {
   SaleDetailErrorState,
   SaleDetailLoadingState,
@@ -32,11 +35,17 @@ import {
 import { SaleItems } from "./components/sale-items";
 import { VoidSaleDialog } from "./components/void-sale-dialog";
 
+interface ToastActionMessage {
+  label: string;
+  onClick: () => void;
+}
+
 interface ToastMessage {
   id: number;
   title: string;
   description?: string;
   tone: ToastTone;
+  action?: ToastActionMessage;
 }
 
 function SaleStatusBadge({ status }: { status: SaleDetail["status"] }) {
@@ -186,15 +195,6 @@ function initialToast(params: URLSearchParams): ToastMessage | null {
     };
   }
 
-  if (params.get("action") === "receipt") {
-    return {
-      id: 2,
-      title: "Receipt download is coming soon",
-      description: "Receipt PDFs arrive in a later release. The sale record is complete.",
-      tone: "info",
-    };
-  }
-
   return null;
 }
 
@@ -205,7 +205,8 @@ export interface SaleDetailPageProps {
 /**
  * `/sales/[saleId]` (08-screens/07 §1–6, §8–10). Owner and Staff share the
  * layout; the API redacts cost/profit for Staff and this component also gates
- * those rows on the signed-in role. Receipt generation is FE-SAL-04.
+ * those rows on the signed-in role. The split receipt button generates the PDF
+ * in the browser from this sale plus `/meta`.
  */
 export function SaleDetailPage({ saleId }: SaleDetailPageProps) {
   const { api, user } = useAuth();
@@ -223,6 +224,8 @@ export function SaleDetailPage({ saleId }: SaleDetailPageProps) {
   const [voidOpen, setVoidOpen] = useState(false);
   const [returnFocus, setReturnFocus] = useState<HTMLElement | null>(null);
   const [dismissedAction, setDismissedAction] = useState<string | null>(null);
+  const receiptButtonRef = useRef<HTMLButtonElement>(null);
+  const handledReceiptAction = useRef<string | null>(null);
 
   const actionParam = urlParams.get("action");
   const canVoid = Boolean(isOwner && sale?.status === "completed");
@@ -230,12 +233,56 @@ export function SaleDetailPage({ saleId }: SaleDetailPageProps) {
     actionParam === "void" && actionParam !== dismissedAction && Boolean(canVoid);
   const showVoidDialog = Boolean(sale && (voidOpen || requestedVoid));
 
+  /*
+   * The sales list deep-links here with `?action=receipt`. Generating a PDF
+   * during navigation would lose the user gesture on iOS, so instead focus the
+   * download button and let the person choose A4/80 mm with a real click.
+   */
+  useEffect(() => {
+    if (actionParam !== "receipt" || !sale || handledReceiptAction.current === searchKey) {
+      return;
+    }
+
+    handledReceiptAction.current = searchKey;
+    receiptButtonRef.current?.scrollIntoView({ block: "center" });
+    receiptButtonRef.current?.focus({ preventScroll: true });
+    setToast({
+      id: Date.now(),
+      title: "Receipt ready to download",
+      description: "Choose A4 or 80 mm PDF from the receipt menu.",
+      tone: "info",
+    });
+
+    const params = new URLSearchParams(searchKey);
+    params.delete("action");
+    const search = params.toString();
+    router.replace(search ? `?${search}` : `/sales/${encodeURIComponent(saleId)}`, {
+      scroll: false,
+    });
+  }, [actionParam, router, sale, saleId, searchKey]);
+
   const loading = validSaleId && saleQuery.isPending && !sale;
   const notFound = !validSaleId || (!sale && saleQuery.isError && isSaleNotFound(saleQuery.error));
   const hardError = !sale && saleQuery.isError && !notFound;
 
   function notify(title: string, tone: ToastTone, description?: string) {
     setToast({ id: Date.now(), title, description, tone });
+  }
+
+  function handleReceiptError(error: unknown, retry: () => void) {
+    const unsupported = error instanceof ReceiptDownloadUnsupportedError;
+
+    setToast({
+      id: Date.now(),
+      title: unsupported
+        ? "PDF download needs a current browser"
+        : "Could not create the PDF. Try again.",
+      description: unsupported
+        ? "Open the app in a current version of Chrome, Edge, Firefox or Safari. This sale is unchanged."
+        : "This sale is intact. Retry the download when you are ready.",
+      tone: "error",
+      action: unsupported ? undefined : { label: "Retry", onClick: retry },
+    });
   }
 
   function closeVoidDialog() {
@@ -305,16 +352,13 @@ export function SaleDetailPage({ saleId }: SaleDetailPageProps) {
                 </div>
 
                 <div className="flex flex-col gap-2 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:justify-end max-md:border-t max-md:border-border max-md:bg-surface max-md:p-4 max-md:pb-[max(1rem,env(safe-area-inset-bottom))] max-md:shadow-dialog sm:flex-row lg:shrink-0">
-                  <Button
-                    aria-describedby="receipt-placeholder-note"
-                    className="h-11 md:h-10"
-                    disabled
-                    title="Receipt download arrives with FE-SAL-04"
-                    variant="secondary"
-                  >
-                    <Download aria-hidden="true" className="size-4" />
-                    Download receipt
-                  </Button>
+                  <ReceiptDownloadButton
+                    className="w-full sm:w-auto"
+                    mainButtonRef={receiptButtonRef}
+                    onError={handleReceiptError}
+                    onNotify={notify}
+                    sale={sale}
+                  />
 
                   {canVoid ? (
                     <Button
@@ -332,10 +376,6 @@ export function SaleDetailPage({ saleId }: SaleDetailPageProps) {
                 </div>
               </div>
             </header>
-
-            <span className="sr-only" id="receipt-placeholder-note">
-              Receipt download is a placeholder until FE-SAL-04.
-            </span>
 
             {saleQuery.isError ? (
               <Card className="border-terracotta-600/40 p-3" role="alert">
@@ -392,6 +432,18 @@ export function SaleDetailPage({ saleId }: SaleDetailPageProps) {
             <ToastTitle>{toast.title}</ToastTitle>
             {toast.description ? <ToastDescription>{toast.description}</ToastDescription> : null}
           </div>
+          {toast.action ? (
+            <ToastAction
+              altText={toast.action.label}
+              onClick={() => {
+                const action = toast.action;
+                setToast(null);
+                action?.onClick();
+              }}
+            >
+              {toast.action.label}
+            </ToastAction>
+          ) : null}
           <ToastClose />
         </Toast>
       ) : null}

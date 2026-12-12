@@ -18,6 +18,7 @@ configure({ asyncUtilTimeout: 6_000 });
 
 const API_BASE = getApiBaseUrl();
 const ME_URL = `${API_BASE}/me`;
+const META_URL = `${API_BASE}/meta`;
 const DETAIL_URL = `${API_BASE}/sales/${SALE_DETAIL.id}`;
 
 function renderPage() {
@@ -48,6 +49,22 @@ beforeEach(() => {
   navigationMockState.pathname = "/sales";
   navigationMockState.searchParams = new URLSearchParams();
   window.localStorage.clear();
+  server.use(
+    http.get(META_URL, () =>
+      HttpResponse.json({
+        data: {
+          business: {
+            business_name: "Retro Chibi",
+            address: "12 Bun Lane, Kolkata 700001",
+            phone: "+91 98765 43210",
+            email: "hello@retrochibi.test",
+            logo_url: null,
+          },
+          receipt: { receipt_footer: "Thank you for shopping with Retro Chibi." },
+        },
+      }),
+    ),
+  );
 });
 
 describe("sale detail accessibility", () => {

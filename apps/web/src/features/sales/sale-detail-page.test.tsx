@@ -10,17 +10,43 @@ import { navigationMockState, routerMock } from "@/test/next-navigation";
 import { renderWithAuth } from "@/test/render-with-auth";
 import type { AuthProfile } from "@/features/auth/types";
 import type { SaleDetail } from "./types";
+import { renderReceiptPdf } from "./receipt-pdf";
 import { SaleDetailPage } from "./sale-detail-page";
 
 vi.mock("next/navigation", () => import("@/test/next-navigation"));
 vi.mock("next/link", () => import("@/test/next-link"));
+vi.mock("./receipt-pdf", () => ({
+  renderReceiptPdf: vi.fn(),
+}));
+
+const renderReceiptPdfMock = vi.mocked(renderReceiptPdf);
 
 configure({ asyncUtilTimeout: 6_000 });
 
 const API_BASE = getApiBaseUrl();
 const ME_URL = `${API_BASE}/me`;
+const META_URL = `${API_BASE}/meta`;
 const SALES_URL = `${API_BASE}/sales`;
 const VOID_URL = `${SALES_URL}/${SALE_DETAIL.id}/void`;
+
+function mockReceiptMeta() {
+  server.use(
+    http.get(META_URL, () =>
+      HttpResponse.json({
+        data: {
+          business: {
+            business_name: "Retro Chibi",
+            address: "12 Bun Lane, Kolkata 700001",
+            phone: "+91 98765 43210",
+            email: "hello@retrochibi.test",
+            logo_url: null,
+          },
+          receipt: { receipt_footer: "Thank you for shopping with Retro Chibi." },
+        },
+      }),
+    ),
+  );
+}
 
 function mockProfile(profile: AuthProfile = createTestProfile()) {
   server.use(http.get(ME_URL, () => HttpResponse.json({ data: profile })));
@@ -69,6 +95,8 @@ beforeEach(() => {
   routerMock.replace.mockReset();
   routerMock.back.mockReset();
   window.localStorage.clear();
+  renderReceiptPdfMock.mockReset();
+  mockReceiptMeta();
 });
 
 describe("sale detail — display", () => {
@@ -164,24 +192,42 @@ describe("sale detail — display", () => {
     expect(screen.queryByText("Gross profit")).not.toBeInTheDocument();
   });
 
-  it("renders the receipt placeholder without a print dialog", async () => {
+  it("renders the receipt split button for both roles without a print dialog", async () => {
     mockProfile();
     mockDetail();
     renderPage();
     await findSaleHeading();
 
-    const download = screen.getByRole("button", { name: "Download receipt" });
-    expect(download).toBeDisabled();
-    expect(download).toHaveAttribute("aria-describedby", "receipt-placeholder-note");
-    expect(screen.getByText(/Receipt download is a placeholder/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download receipt" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Choose receipt format" })).toBeEnabled();
+    expect(screen.queryByText(/Receipt download is coming soon/)).not.toBeInTheDocument();
   });
 
-  it("explains the receipt deep link from the list", async () => {
+  it("keeps the sale visible and offers Retry when PDF generation fails", async () => {
+    mockProfile();
+    mockDetail();
+    renderReceiptPdfMock.mockRejectedValueOnce(new Error("render failed"));
+    const user = userEvent.setup();
+    renderPage();
+    await findSaleHeading();
+
+    await user.click(screen.getByRole("button", { name: "Download receipt" }));
+
+    expect(await screen.findByText("Could not create the PDF. Try again.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(await findSaleHeading()).toBeInTheDocument();
+  });
+
+  it("focuses the receipt button from the list deep link", async () => {
     mockProfile();
     mockDetail();
     renderPage("action=receipt");
 
-    expect(await screen.findByText("Receipt download is coming soon")).toBeInTheDocument();
+    expect(await screen.findByText("Receipt ready to download")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Download receipt" })).toHaveFocus(),
+    );
+    expect(routerMock.replace).toHaveBeenCalled();
   });
 
   it("shows the sale-recorded toast after the entry redirect", async () => {
