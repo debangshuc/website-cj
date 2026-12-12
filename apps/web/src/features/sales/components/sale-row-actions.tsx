@@ -22,9 +22,9 @@ export interface SaleRowActionsProps {
 }
 
 /**
- * Row actions from 08-screens/05-sales.md §5. Receipt download lands in
- * FE-SAL-04 and the void dialog in FE-SAL-03; until then both deep-link to the
- * detail route with an action intent, matching the inventory pattern.
+ * Row actions from 08-screens/05-sales.md §5. Both open the detail route with
+ * an action intent: FE-SAL-03 handles void there, while receipt download is a
+ * placeholder until FE-SAL-04.
  */
 export function SaleRowActions({ sale, isOwner }: SaleRowActionsProps) {
   const router = useRouter();

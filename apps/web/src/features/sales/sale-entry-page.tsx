@@ -46,16 +46,11 @@ import { ConfirmSaleDialog } from "./components/confirm-sale-dialog";
 import { DiscardSaleDialog } from "./components/discard-sale-dialog";
 import { SALE_SEARCH_INPUT_ID, ProductPicker } from "./components/product-picker";
 import { SaleCart, saleLineDomId } from "./components/sale-cart";
-import {
-  ColdStartBanner,
-  SaleEntrySuccess,
-  SubmitErrorBanner,
-} from "./components/sale-entry-states";
+import { ColdStartBanner, SubmitErrorBanner } from "./components/sale-entry-states";
 import { SaleSummaryPanel } from "./components/sale-summary-panel";
 
 const LAST_PAYMENT_KEY = "retro-chibi:last-payment-method";
-const SUCCESS_NOTICE =
-  "Sale recorded. The cart has been cleared and a new client reference is ready.";
+const SUCCESS_NOTICE = "Sale recorded";
 
 function readLastPayment(): string | null {
   try {
@@ -78,12 +73,6 @@ interface SubmitFailure {
   requestId: string | null;
   coldStart: boolean;
   retryable: boolean;
-}
-
-interface SuccessSale {
-  id: string;
-  saleCode: string | null;
-  totalPaise: number | null;
 }
 
 function stockItemsFrom(details: unknown): StockConflictItem[] {
@@ -163,7 +152,7 @@ export function SaleEntryPage() {
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitFailure, setSubmitFailure] = useState<SubmitFailure | null>(null);
-  const [success, setSuccess] = useState<SuccessSale | null>(null);
+  const [submitted, setSubmitted] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [pendingBack, setPendingBack] = useState(false);
   const bypassGuardRef = useRef(false);
@@ -230,7 +219,7 @@ export function SaleEntryPage() {
   // Unsaved guard: intercept internal links, browser back and page unload while
   // the cart is non-empty (08-screens/06-sale-entry.md §8).
   useEffect(() => {
-    if (cart.length === 0 || success || bypassGuardRef.current) {
+    if (cart.length === 0 || bypassGuardRef.current) {
       return;
     }
 
@@ -287,7 +276,7 @@ export function SaleEntryPage() {
       document.removeEventListener("click", handleLinkClick, true);
       window.removeEventListener("popstate", handlePopState);
     };
-  }, [cart.length, success]);
+  }, [cart.length]);
 
   function flash(productId: string) {
     setFlashId(productId);
@@ -385,7 +374,6 @@ export function SaleEntryPage() {
       return;
     }
 
-    const submittedTotal = totals.totalPaise;
     const input = buildSaleCreateInput({
       cart,
       clientReference,
@@ -402,11 +390,7 @@ export function SaleEntryPage() {
       rememberPayment(paymentId);
       setConfirmOpen(false);
       setSubmitFailure(null);
-      setSuccess({
-        id: created.id,
-        saleCode: created.sale_code ?? null,
-        totalPaise: typeof created.total_paise === "number" ? created.total_paise : submittedTotal,
-      });
+      setSubmitted(true);
       bypassGuardRef.current = true;
       setCart([]);
       setFlashId(null);
@@ -422,6 +406,7 @@ export function SaleEntryPage() {
       setDate(current.date);
       setTime(current.time);
       setDateError(null);
+      router.push(`/sales/${encodeURIComponent(created.id)}?created=1`);
     } catch (error) {
       setConfirmOpen(false);
       handleSubmitFailure(error);
@@ -593,7 +578,7 @@ export function SaleEntryPage() {
   }
 
   function requestLeave(href: string) {
-    if (cart.length > 0 && !success) {
+    if (cart.length > 0) {
       setPendingBack(false);
       setPendingHref(href);
       return;
@@ -617,17 +602,6 @@ export function SaleEntryPage() {
     router.push(href);
   }
 
-  function handleRecordAnother() {
-    bypassGuardRef.current = false;
-    setSuccess(null);
-    setMobileStep("select");
-    clearSubmitFailure();
-    const current = nowInBusinessTime();
-    setDate(current.date);
-    setTime(current.time);
-    window.setTimeout(() => document.getElementById(SALE_SEARCH_INPUT_ID)?.focus(), 0);
-  }
-
   return (
     <div className="flex min-w-0 flex-col gap-5 pb-28 md:pb-0">
       <header className="flex min-w-0 flex-col gap-3">
@@ -640,7 +614,7 @@ export function SaleEntryPage() {
           <Button
             className="hidden h-10 lg:inline-flex"
             data-testid="header-record-sale"
-            disabled={!canSubmit && !success}
+            disabled={!canSubmit}
             loading={submitting}
             onClick={requestSubmit}
           >
@@ -661,7 +635,7 @@ export function SaleEntryPage() {
       </header>
 
       <p aria-live="polite" className="sr-only" role="status">
-        {success ? SUCCESS_NOTICE : ""}
+        {submitted ? SUCCESS_NOTICE : ""}
       </p>
 
       {submitFailure ? (
@@ -677,130 +651,117 @@ export function SaleEntryPage() {
         )
       ) : null}
 
-      {success ? (
-        <SaleEntrySuccess onRecordAnother={handleRecordAnother} sale={success} />
-      ) : (
-        <>
-          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_380px]">
-            <div
-              className={cn(
-                "flex min-w-0 flex-col gap-4",
-                mobileStep === "review" && "hidden md:flex",
-              )}
-              data-testid="entry-cart-column"
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div
+          className={cn("flex min-w-0 flex-col gap-4", mobileStep === "review" && "hidden md:flex")}
+          data-testid="entry-cart-column"
+        >
+          <Card className="p-4 sm:p-5">
+            <ProductPicker
+              api={api}
+              disabled={submitting}
+              isOwner={Boolean(isOwner)}
+              loading={metaLoading}
+              onAdd={handleAdd}
+            />
+          </Card>
+
+          {notice ? (
+            <p
+              className="rounded-md border border-ochre-600/40 bg-ochre-100/60 px-3 py-2 text-small text-ink"
+              role="status"
             >
-              <Card className="p-4 sm:p-5">
-                <ProductPicker
-                  api={api}
-                  disabled={submitting}
-                  isOwner={Boolean(isOwner)}
-                  loading={metaLoading}
-                  onAdd={handleAdd}
-                />
-              </Card>
+              {notice}
+            </p>
+          ) : null}
 
-              {notice ? (
-                <p
-                  className="rounded-md border border-ochre-600/40 bg-ochre-100/60 px-3 py-2 text-small text-ink"
-                  role="status"
-                >
-                  {notice}
-                </p>
-              ) : null}
+          <SaleCart
+            cart={cart}
+            disabled={submitting}
+            errorSummaryRef={errorSummaryRef}
+            flashId={flashId}
+            isOwner={Boolean(isOwner)}
+            issues={issues}
+            onPriceBlur={handlePriceBlur}
+            onPriceChange={handlePriceChange}
+            onQuantityChange={handleQuantityChange}
+            onQuantityEnter={handleQuantityEnter}
+            onQuantityStep={handleQuantityStep}
+            onRemove={handleRemove}
+          />
+        </div>
 
-              <SaleCart
-                cart={cart}
-                disabled={submitting}
-                errorSummaryRef={errorSummaryRef}
-                flashId={flashId}
-                isOwner={Boolean(isOwner)}
-                issues={issues}
-                onPriceBlur={handlePriceBlur}
-                onPriceChange={handlePriceChange}
-                onQuantityChange={handleQuantityChange}
-                onQuantityEnter={handleQuantityEnter}
-                onQuantityStep={handleQuantityStep}
-                onRemove={handleRemove}
-              />
-            </div>
+        <div
+          className={cn("flex min-w-0 flex-col gap-4", mobileStep === "select" && "hidden md:flex")}
+          data-testid="entry-summary-column"
+        >
+          <div className="lg:sticky lg:top-24">
+            <SaleSummaryPanel
+              customerName={customerName}
+              customerPhone={customerPhone}
+              date={date}
+              dateError={effectiveDateError}
+              isOwner={Boolean(isOwner)}
+              locked={submitting || metaLoading}
+              nameError={nameError}
+              note={note}
+              noteError={noteError}
+              onCustomerNameChange={(value) => setCustomerName(value)}
+              onCustomerPhoneChange={(value) => setCustomerPhone(value)}
+              onDateChange={handleDateChange}
+              onNoteChange={setNote}
+              onNow={handleNow}
+              onPaymentChange={handlePaymentChange}
+              onRetryPayments={() => void paymentsQuery.refetch()}
+              onSubmit={requestSubmit}
+              onTimeChange={handleTimeChange}
+              payments={activePayments}
+              paymentsError={paymentsError}
+              paymentsLoading={metaLoading}
+              paymentId={paymentId}
+              phoneError={phoneError}
+              submitDisabled={!formValid}
+              submitting={submitting}
+              time={time}
+              today={today}
+              totals={totals}
+            />
+          </div>
+        </div>
+      </div>
 
-            <div
-              className={cn(
-                "flex min-w-0 flex-col gap-4",
-                mobileStep === "select" && "hidden md:flex",
-              )}
-              data-testid="entry-summary-column"
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-dialog md:hidden">
+        {mobileStep === "select" ? (
+          <Button
+            className="h-12 w-full"
+            disabled={cart.length === 0 || submitting}
+            onClick={() => setMobileStep("review")}
+          >
+            Review sale · {totals.items} {totals.items === 1 ? "item" : "items"} ·{" "}
+            {formatPaise(totals.totalPaise)}
+          </Button>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <Button
+              className="h-10 w-full"
+              disabled={submitting}
+              onClick={() => setMobileStep("select")}
+              variant="ghost"
             >
-              <div className="lg:sticky lg:top-24">
-                <SaleSummaryPanel
-                  customerName={customerName}
-                  customerPhone={customerPhone}
-                  date={date}
-                  dateError={effectiveDateError}
-                  isOwner={Boolean(isOwner)}
-                  locked={submitting || metaLoading}
-                  nameError={nameError}
-                  note={note}
-                  noteError={noteError}
-                  onCustomerNameChange={(value) => setCustomerName(value)}
-                  onCustomerPhoneChange={(value) => setCustomerPhone(value)}
-                  onDateChange={handleDateChange}
-                  onNoteChange={setNote}
-                  onNow={handleNow}
-                  onPaymentChange={handlePaymentChange}
-                  onRetryPayments={() => void paymentsQuery.refetch()}
-                  onSubmit={requestSubmit}
-                  onTimeChange={handleTimeChange}
-                  payments={activePayments}
-                  paymentsError={paymentsError}
-                  paymentsLoading={metaLoading}
-                  paymentId={paymentId}
-                  phoneError={phoneError}
-                  submitDisabled={!formValid}
-                  submitting={submitting}
-                  time={time}
-                  today={today}
-                  totals={totals}
-                />
-              </div>
-            </div>
+              Add more products
+            </Button>
+            <Button
+              className="h-12 w-full"
+              data-testid="mobile-record-sale"
+              disabled={!canSubmit}
+              loading={submitting}
+              onClick={requestSubmit}
+            >
+              {submitting ? "Recording…" : `Record sale · ${formatPaise(totals.totalPaise)}`}
+            </Button>
           </div>
-
-          <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-dialog md:hidden">
-            {mobileStep === "select" ? (
-              <Button
-                className="h-12 w-full"
-                disabled={cart.length === 0 || submitting}
-                onClick={() => setMobileStep("review")}
-              >
-                Review sale · {totals.items} {totals.items === 1 ? "item" : "items"} ·{" "}
-                {formatPaise(totals.totalPaise)}
-              </Button>
-            ) : (
-              <div className="flex flex-col gap-2">
-                <Button
-                  className="h-10 w-full"
-                  disabled={submitting}
-                  onClick={() => setMobileStep("select")}
-                  variant="ghost"
-                >
-                  Add more products
-                </Button>
-                <Button
-                  className="h-12 w-full"
-                  data-testid="mobile-record-sale"
-                  disabled={!canSubmit}
-                  loading={submitting}
-                  onClick={requestSubmit}
-                >
-                  {submitting ? "Recording…" : `Record sale · ${formatPaise(totals.totalPaise)}`}
-                </Button>
-              </div>
-            )}
-          </div>
-        </>
-      )}
-
+        )}
+      </div>
       <ConfirmSaleDialog
         dateLabel={formatSaleDateTimeLabel(date, time)}
         onConfirm={() => void postSale()}

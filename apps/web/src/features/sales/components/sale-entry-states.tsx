@@ -1,54 +1,7 @@
 "use client";
 
-import { CheckCircle2, CloudOff } from "lucide-react";
-import Link from "next/link";
+import { CloudOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { formatPaise } from "@/lib/format";
-
-export interface SaleEntrySuccessProps {
-  sale: { id: string; saleCode: string | null; totalPaise: number | null };
-  onRecordAnother: () => void;
-}
-
-/** Post-submit state. Detail/receipt screens arrive with FE-SAL-03/04. */
-export function SaleEntrySuccess({ sale, onRecordAnother }: SaleEntrySuccessProps) {
-  return (
-    <Card className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 p-6 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-sage-100 text-sage-700">
-        <CheckCircle2 aria-hidden="true" className="size-6" />
-      </span>
-
-      <div className="flex flex-col gap-1" role="status">
-        <h2 className="text-h2 text-ink">Sale recorded</h2>
-        <p className="text-body text-ink-muted">
-          {sale.saleCode
-            ? `${sale.saleCode} was saved and stock has been updated.`
-            : "The sale was saved and stock has been updated."}
-        </p>
-        {sale.totalPaise !== null ? (
-          <p className="text-metric-sm text-ink tabular-nums">{formatPaise(sale.totalPaise)}</p>
-        ) : null}
-      </div>
-
-      <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
-        <Button asChild>
-          <Link href={`/sales/${sale.id}`}>View sale</Link>
-        </Button>
-        <Button onClick={onRecordAnother} variant="secondary">
-          Record another sale
-        </Button>
-        <Button asChild variant="ghost">
-          <Link href="/sales">Back to sales</Link>
-        </Button>
-      </div>
-
-      <p className="text-helper text-ink-muted">
-        The receipt download will be available on the sale detail page in a later release.
-      </p>
-    </Card>
-  );
-}
 
 export interface SubmitErrorBannerProps {
   message: string;

@@ -9,12 +9,11 @@
 > If this file conflicts with a chat message, this file wins unless the user explicitly updates it.
 > Update this file as part of every ticket.
 
-**Last updated:** 2026-12-11
-**Current phase:** Phase 2 — sales UI + void backend
-**Current focus:** FE-SAL-02 record sale and BE-ADM-03 CSV exports (parallel)
-**Next up:** FE-SAL-03 + BE-INS-01 after this pair
-**Pause:** this pair is the last for 2026-12-11; resume tomorrow
-**Application code:** sales list, void, record-sale UI and CSV exports integrated; CI green
+**Last updated:** 2026-12-12
+**Current phase:** Phase 2/3 — receipt PDF + reports backend
+**Current focus:** FE-SAL-03 + BE-INS-01 Done; next pair FE-SAL-04 + BE-INS-02
+**Next up:** FE-SAL-04 receipt PDF and BE-INS-02 reports financials (parallel)
+**Application code:** sale detail/void and dashboard aggregates integrated
 **Plan:** local-only `docs/implementation-plan.md` (intentionally not versioned)
 **Specs:** local-only `docs/specs/README.md` (intentionally not versioned)
 
@@ -111,9 +110,9 @@ Status values: `Todo`, `In progress`, `Blocked`, `Review`, `Done`.
 | BE-SAL-03 | Void sale backend | BE | Done | BE-SAL-01, BE-SAL-02 | subagent BE-SAL-03 | 2026-12-11 | independently verified; 349 tests + DB 364; integrated |
 | FE-SAL-01 | Sales list | FE | Done | FND-07, BE-SAL-02 | subagent FE-SAL-01 | 2026-12-11 | independently verified; 389 tests; integrated |
 | FE-SAL-02 | Record sale | FE | Done | FND-07, BE-SAL-01, BE-CAT-02 | subagent FE-SAL-02 | 2026-12-11 | independently verified; 436 tests; integrated |
-| FE-SAL-03 | Sale detail & void | FE | Todo | FND-07, BE-SAL-02, BE-SAL-03 | — | — | — |
+| FE-SAL-03 | Sale detail & void | FE | Done | FND-07, BE-SAL-02, BE-SAL-03 | subagent FE-SAL-03 | 2026-12-12 | independently verified; 468 tests; integrated |
 | FE-SAL-04 | Receipt PDF download | FE | Todo | FE-SAL-03 | — | — | — |
-| BE-INS-01 | Dashboard aggregate backend | BE | Todo | BE-SAL-01, BE-SAL-02 | — | — | — |
+| BE-INS-01 | Dashboard aggregate backend | BE | Done | BE-SAL-01, BE-SAL-02 | subagent BE-INS-01 | 2026-12-12 | independently verified; 385 tests; integrated |
 | BE-INS-02 | Reports financial backend | BE | Todo | BE-SAL-01, BE-SAL-02, BE-CAT-02 | — | — | — |
 | BE-INS-03 | Activity feed backend | BE | Todo | BE-CAT-01, BE-CAT-02, BE-INV-01, BE-SAL-01, BE-SAL-03, BE-INS-02 | — | — | — |
 | FE-DASH-01 | Dashboard page | FE | Todo | FND-07, BE-INS-01 | — | — | — |
@@ -390,6 +389,9 @@ Append-only. Record actual commands and observed results, not intentions.
 | 2026-12-11 | BE-ADM-03 | Independent verification | Pass | 358/374 tests; Owner-only, filters, all rows, BOM/CRLF, decimals, injection, activity; `Cache-Control` gap noted |
 | 2026-12-11 | FE-SAL-02 | Independent verification | Pass (browser gap) | 436 tests; picker/cart/confirmation/idempotency/conflict/states/axe; mobile step-2 cart gap |
 | 2026-12-11 | FE-SAL-02 + BE-ADM-03 | Combined integration | Pass | API 374 tests + 10/10 concurrency repeats; web 436 tests; build 18 routes; reconcile 0; movement ordering fix re-applied |
+| 2026-12-12 | BE-INS-01 | Independent verification | Pass | 368/385 tests; Owner/Staff variants, IST, zero-fill, voids excluded, empty/comparison, inventory current |
+| 2026-12-12 | FE-SAL-03 | Independent verification | Pass (browser gap) | 468 tests; detail/void/redaction/redirect/states/axe; thumbnails and inactive-method note gaps |
+| 2026-12-12 | FE-SAL-03 + BE-INS-01 | Combined integration | Pass | API + web suites with local PG18; build with `/sales/[saleId]`; reconcile 0 |
 | 2026-12-11 | BE-SAL-02 | Independent verification | Pass | 335/345 tests; IST boundaries/search/filters/summary/void/redaction |
 | 2026-12-11 | FE-SET-02 | Independent verification | Pass (browser gap) | 347 tests; users flows/guard/errors/throttle/axe |
 | 2026-12-11 | BE-SAL-02 + FE-SET-02 | Combined integration | Pass | API 345 tests; web 347 tests with capped workers; builds green |
@@ -465,6 +467,8 @@ Append-only summaries of meaningful changes.
 - BE-SAL-03 gaps: dashboard/report void exclusion must be proven when BE-INS-01/02 land; `voided_at` is captured before the sale lock; sales void movements are written directly instead of via the inventory helper (consistency only).
 - BE-ADM-03 gaps: CSV responses omit `Cache-Control: no-store` (global middleware only covers JSON); export rate limiting not implemented; security headers remain a global API gap.
 - FE-SAL-02 gaps: mobile step 2 hides cart lines; tablet has no sticky total bar; header Record sale inert after success; last-used payment read once; unsaved guard blocks modified clicks; some <44 px targets; session-expiry cart restore not implemented; search not capped at 100; stepper/quantity tab order; success panel must be replaced by navigation in FE-SAL-03; browser visual/real-API manual evidence to QA-03/OPS.
+- BE-INS-01 gaps: recent sales exclude voided rows (business rules/ticket override dashboard §8 note); `recent_sales.status` void value unreachable; average sale uses floor division; low-stock items capped at five; reads are single-business, not actor-scoped.
+- FE-SAL-03 gaps: no item thumbnails (detail payload lacks `image_url`); no “payment method now inactive” note (payload lacks active flag); `?created=1` not stripped after toast; query invalidation verified by inspection only; back link may leave the app; browser visual/contrast to QA-03.
 
 ---
 

@@ -103,6 +103,55 @@ export interface CreatedSale {
   status?: SaleStatus;
 }
 
+/**
+ * `GET /sales/{id}` line item (06-api-contract.md §10). Cost and profit are
+ * absent from Staff serialization; they are never `null`.
+ */
+export interface SaleDetailItem {
+  id: string;
+  product_id: string;
+  product_name: string;
+  sku: string;
+  quantity: number;
+  unit_price_paise: number;
+  line_total_paise: number;
+  /** Owner-only fields. */
+  unit_cost_paise?: number;
+  line_cost_paise?: number;
+  line_profit_paise?: number;
+}
+
+/**
+ * `GET /sales/{id}` detail (06-api-contract.md §10). Owner responses add the
+ * cost/profit totals and margin; Staff responses omit those keys entirely.
+ */
+export interface SaleDetail {
+  id: string;
+  sale_code: string;
+  client_reference: string;
+  sold_at: string;
+  status: SaleStatus;
+  payment_method_id: string;
+  payment_method_name: string;
+  customer_name: string | null;
+  customer_phone: string | null;
+  note: string | null;
+  subtotal_paise: number;
+  total_paise: number;
+  created_by: string | null;
+  created_by_name: string;
+  created_at: string;
+  voided_at: string | null;
+  voided_by: string | null;
+  voided_by_name: string | null;
+  void_reason: string | null;
+  items: SaleDetailItem[];
+  /** Owner-only totals. */
+  total_cost_paise?: number;
+  gross_profit_paise?: number;
+  gross_margin_pct?: number | null;
+}
+
 /** URL state for the sales list (`q`, `from`, `to`, `payment`, `status`, `product`, `sort`). */
 export interface SalesQuery {
   q: string;

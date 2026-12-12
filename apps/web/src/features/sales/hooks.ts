@@ -4,18 +4,22 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import type { ApiClient } from "@/lib/api";
 import {
   createSale,
+  getSaleDetail,
   getSaleProductOption,
   listSalePaymentMethods,
   listSaleProductOptions,
   listSales,
   saleCatalogueExists,
   searchSaleEntryProducts,
+  voidSale,
 } from "./api";
-import type { SaleCreateInput, SalesQuery } from "./types";
+import { withSaleMargin } from "./sale-detail";
+import type { SaleCreateInput, SaleDetail, SalesQuery } from "./types";
 
 export const salesQueryKeys = {
   all: ["sales"] as const,
   list: (query: SalesQuery) => ["sales", "list", query] as const,
+  detail: (id: string) => ["sales", "detail", id] as const,
   payments: (isOwner: boolean) => ["sales", "payments", isOwner] as const,
   products: (term: string, isOwner: boolean) =>
     ["sales", "product-options", { term, isOwner }] as const,
@@ -40,6 +44,16 @@ export function useSalesList(
     enabled: options.enabled ?? true,
     staleTime: 15_000,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Sale detail stays cached briefly so going back to the list is instant. */
+export function useSaleDetail(api: ApiClient, id: string, options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: salesQueryKeys.detail(id),
+    queryFn: () => getSaleDetail(api, id),
+    enabled: (options.enabled ?? true) && id.length > 0,
+    staleTime: 15_000,
   });
 }
 
@@ -126,5 +140,31 @@ export function useCreateSale(api: ApiClient) {
         queryClient.invalidateQueries({ queryKey: ["products"] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
       ]).then(() => undefined),
+  });
+}
+
+/**
+ * Voiding restores product stock and changes every aggregate that reads the
+ * sale ledger, so refresh sales, products/movements, dashboard and reports.
+ * The void response is written into the detail cache first for an immediate
+ * voided banner; the invalidation then reconciles with the server.
+ */
+export function useVoidSale(api: ApiClient, saleId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (reason: string) => voidSale(api, saleId, reason),
+    onSuccess: (sale) => {
+      queryClient.setQueryData<SaleDetail>(salesQueryKeys.detail(saleId), (current) =>
+        withSaleMargin(current ? { ...current, ...sale } : sale),
+      );
+
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: salesQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ["products"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["reports"] }),
+      ]).then(() => undefined);
+    },
   });
 }

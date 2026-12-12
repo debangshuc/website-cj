@@ -236,7 +236,8 @@ describe("record sale — submission", () => {
     await user.click(summaryButton());
 
     expect(await screen.findByText("Sale recorded")).toBeInTheDocument();
-    expect(screen.getByText(/RC-000175/)).toBeInTheDocument();
+    expect(routerMock.push).toHaveBeenCalledWith(`/sales/${makeCreatedSale().id}?created=1`);
+    expect(screen.getByText("No items in this sale yet")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     expect(bodies).toHaveLength(1);
@@ -569,7 +570,7 @@ describe("record sale — submission", () => {
     expect(screen.getByTestId(`sale-line-${ENTRY_TOTE.id}`)).toBeInTheDocument();
   });
 
-  it("starts a new cart and reference after recording another sale", async () => {
+  it("clears the cart and opens the sale detail after recording", async () => {
     const bodies: SaleCreateInput[] = [];
     mockProfile();
     mockOwnerPayments();
@@ -587,20 +588,10 @@ describe("record sale — submission", () => {
     await user.click(summaryButton());
     await screen.findByText("Sale recorded");
 
-    expect(screen.getByRole("link", { name: "View sale" })).toHaveAttribute(
-      "href",
-      `/sales/${makeCreatedSale().id}`,
-    );
-
-    await user.click(screen.getByRole("button", { name: "Record another sale" }));
+    expect(routerMock.push).toHaveBeenCalledWith(`/sales/${makeCreatedSale().id}?created=1`);
     expect(screen.getByText("No items in this sale yet")).toBeInTheDocument();
-
-    await addProduct(user, "pin", /Chibi Enamel Pin/);
-    await user.click(summaryButton());
-    await screen.findByText("Sale recorded");
-
-    expect(bodies).toHaveLength(2);
-    expect(bodies[1].client_reference).not.toBe(bodies[0].client_reference);
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0].client_reference).toMatch(/^[0-9a-f-]{36}$/i);
   });
 });
 

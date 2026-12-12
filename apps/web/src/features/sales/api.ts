@@ -2,6 +2,7 @@ import type { ApiClient } from "@/lib/api";
 import type {
   CreatedSale,
   SaleCreateInput,
+  SaleDetail,
   SaleEntryProduct,
   SalePaymentOption,
   SaleProductOption,
@@ -153,4 +154,17 @@ export async function saleCatalogueExists(api: ApiClient): Promise<boolean> {
  */
 export function createSale(api: ApiClient, input: SaleCreateInput): Promise<CreatedSale> {
   return api.request<CreatedSale>(SALES_PATH, { method: "POST", body: input });
+}
+
+/** `GET /sales/{id}` — owner and staff shapes differ by omitted cost fields. */
+export function getSaleDetail(api: ApiClient, id: string): Promise<SaleDetail> {
+  return api.request<SaleDetail>(`${SALES_PATH}/${encodeURIComponent(id)}`);
+}
+
+/** `POST /sales/{id}/void` (Owner only). Returns the same sale in voided state. */
+export function voidSale(api: ApiClient, id: string, reason: string): Promise<SaleDetail> {
+  return api.request<SaleDetail>(`${SALES_PATH}/${encodeURIComponent(id)}/void`, {
+    method: "POST",
+    body: { reason },
+  });
 }
