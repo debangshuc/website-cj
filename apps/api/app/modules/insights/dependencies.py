@@ -8,6 +8,9 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
+from app.modules.insights.activity_models import ActivityRepository
+from app.modules.insights.activity_repository import SqlActivityRepository
+from app.modules.insights.activity_service import ActivityService
 from app.modules.insights.models import DashboardRepository
 from app.modules.insights.reports_models import ReportsRepository
 from app.modules.insights.reports_repository import SqlReportRepository
@@ -45,12 +48,31 @@ def get_reports_service(repository: ReportsRepositoryDep) -> ReportsService:
 
 ReportsServiceDep = Annotated[ReportsService, Depends(get_reports_service)]
 
+
+def get_activity_repository(session: SessionDep) -> ActivityRepository:
+    return SqlActivityRepository(session)
+
+
+ActivityRepositoryDep = Annotated[ActivityRepository, Depends(get_activity_repository)]
+
+
+def get_activity_service(repository: ActivityRepositoryDep) -> ActivityService:
+    return ActivityService(repository)
+
+
+ActivityServiceDep = Annotated[ActivityService, Depends(get_activity_service)]
+
+
 __all__ = [
+    "ActivityRepositoryDep",
+    "ActivityServiceDep",
     "DashboardRepositoryDep",
     "DashboardServiceDep",
     "ReportsRepositoryDep",
     "ReportsServiceDep",
     "SessionDep",
+    "get_activity_repository",
+    "get_activity_service",
     "get_dashboard_repository",
     "get_dashboard_service",
     "get_reports_repository",

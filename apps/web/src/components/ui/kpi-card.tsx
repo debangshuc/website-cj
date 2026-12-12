@@ -2,12 +2,18 @@ import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
+export type KpiDeltaTone = "auto" | "positive" | "negative" | "neutral";
+
 export interface KpiCardProps {
   label: string;
   /** Pre-formatted value, for example `₹1,84,250.00` or `1,204`. */
   value: ReactNode;
   /** Percentage change versus the comparison window, or `null` when there is no prior data. */
   delta?: number | null;
+  /** Hide the delta slot entirely for point-in-time metrics such as inventory value. */
+  showDelta?: boolean;
+  /** Overrides the automatic positive/negative tone (for example negative profit). */
+  deltaTone?: KpiDeltaTone;
   context?: string;
   icon?: ReactNode;
   /** `count` keeps units and stock metrics free of currency styling assumptions. */
@@ -24,17 +30,27 @@ export function KpiCard({
   label,
   value,
   delta = null,
+  showDelta = true,
+  deltaTone = "auto",
   context,
   icon,
   variant = "money",
   className,
 }: KpiCardProps) {
-  const deltaTone =
+  const automaticTone =
     delta === null || delta === 0
       ? "bg-slate-100 text-slate-600"
       : delta > 0
         ? "bg-sage-100 text-sage-700"
         : "bg-terracotta-100 text-terracotta-600";
+
+  const toneByOverride: Record<Exclude<KpiDeltaTone, "auto">, string> = {
+    positive: "bg-sage-100 text-sage-700",
+    negative: "bg-terracotta-100 text-terracotta-600",
+    neutral: "bg-slate-100 text-slate-600",
+  };
+
+  const tone = deltaTone === "auto" ? automaticTone : toneByOverride[deltaTone];
 
   const DeltaIcon =
     delta === null || delta === 0 ? Minus : delta > 0 ? ArrowUpRight : ArrowDownRight;
@@ -68,13 +84,13 @@ export function KpiCard({
           {value}
         </p>
 
-        {delta === null ? (
+        {!showDelta ? null : delta === null ? (
           <span className="text-small text-ink-muted">—</span>
         ) : (
           <span
             className={cn(
               "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-helper font-semibold tabular-nums",
-              deltaTone,
+              tone,
             )}
           >
             <DeltaIcon aria-hidden="true" className="size-3" />
@@ -83,7 +99,7 @@ export function KpiCard({
         )}
       </div>
 
-      {delta === null ? (
+      {showDelta && delta === null ? (
         <p className="text-small text-ink-muted">No prior data</p>
       ) : context ? (
         <p className="text-small text-ink-muted">{context}</p>

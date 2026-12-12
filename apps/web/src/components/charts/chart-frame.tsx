@@ -5,6 +5,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export interface ChartFrameProps {
   title: string;
+  /** Section cards normally sit under the page h1, so they default to h3. */
+  headingLevel?: 2 | 3;
   description?: string;
   /** Plain-text summary of the insight; required as the chart's text alternative. */
   summary?: string;
@@ -21,6 +23,7 @@ export interface ChartFrameProps {
 
 export function ChartFrame({
   title,
+  headingLevel = 3,
   description,
   summary,
   actions,
@@ -32,6 +35,8 @@ export function ChartFrame({
   children,
   className,
 }: ChartFrameProps) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
+
   return (
     <figure
       className={cn(
@@ -41,7 +46,7 @@ export function ChartFrame({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="text-h3 text-ink">{title}</h3>
+          <Heading className="text-h3 text-ink">{title}</Heading>
           {description ? <p className="text-small text-ink-muted">{description}</p> : null}
         </div>
         {actions ? <div className="shrink-0">{actions}</div> : null}

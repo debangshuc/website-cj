@@ -1,31 +1,15 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import DashboardRoute from "./page";
 
-beforeEach(() => {
-  window.history.replaceState({}, "", "/");
-});
+vi.mock("@/features/dashboard", () => ({
+  DashboardPage: () => <h1>Dashboard</h1>,
+}));
 
-describe("dashboard placeholder", () => {
-  it("renders one page heading and the shell placeholder", () => {
+describe("dashboard route", () => {
+  it("delegates to the dashboard feature page", () => {
     render(<DashboardRoute />);
 
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
-    expect(screen.getByText("This screen is being prepared")).toBeInTheDocument();
-  });
-
-  it("keeps the invite welcome message from FND-06", () => {
-    window.history.replaceState({}, "", "/?welcome=1");
-
-    render(<DashboardRoute />);
-
-    expect(screen.getByRole("status")).toHaveTextContent("Welcome to Retro Chibi Inventory.");
-  });
-
-  it("does not show the welcome message on a normal visit", () => {
-    render(<DashboardRoute />);
-
-    expect(screen.queryByText("Welcome to Retro Chibi Inventory.")).not.toBeInTheDocument();
   });
 });

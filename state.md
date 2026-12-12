@@ -9,12 +9,12 @@
 > If this file conflicts with a chat message, this file wins unless the user explicitly updates it.
 > Update this file as part of every ticket.
 
-**Last updated:** 2026-12-12
-**Current phase:** Phase 2/3 — receipt PDF + reports backend done
-**Current focus:** FE-SAL-04 + BE-INS-02 Done; paused
-**Next up:** FE-DASH-01 + BE-INS-03 next session
-**Pause:** paused by Owner after FE-SAL-04/BE-INS-02 on 2026-12-12
-**Application code:** receipt PDF and financial reports integrated
+**Last updated:** 2026-12-13
+**Current phase:** Phase 3 - dashboard and activity feed done
+**Current focus:** FE-DASH-01 + BE-INS-03 Done; paused
+**Next up:** FE-REP-01 reports page and FE-SET-03 data/exports next session
+**Pause:** paused by Owner after FE-DASH-01 + BE-INS-03 on 2026-12-13
+**Application code:** dashboard, activity feed, reports and receipts integrated
 **Plan:** local-only `docs/implementation-plan.md` (intentionally not versioned)
 **Specs:** local-only `docs/specs/README.md` (intentionally not versioned)
 
@@ -115,8 +115,8 @@ Status values: `Todo`, `In progress`, `Blocked`, `Review`, `Done`.
 | FE-SAL-04 | Receipt PDF download | FE | Done | FE-SAL-03 | subagent FE-SAL-04 | 2026-12-12 | verified after fixes; 511 tests; integrated |
 | BE-INS-01 | Dashboard aggregate backend | BE | Done | BE-SAL-01, BE-SAL-02 | subagent BE-INS-01 | 2026-12-12 | independently verified; 385 tests; integrated |
 | BE-INS-02 | Reports financial backend | BE | Done | BE-SAL-01, BE-SAL-02, BE-CAT-02 | subagent BE-INS-02 | 2026-12-12 | independently verified; 404 tests; integrated |
-| BE-INS-03 | Activity feed backend | BE | Todo | BE-CAT-01, BE-CAT-02, BE-INV-01, BE-SAL-01, BE-SAL-03, BE-INS-02 | — | — | — |
-| FE-DASH-01 | Dashboard page | FE | Todo | FND-07, BE-INS-01 | — | — | — |
+| BE-INS-03 | Activity feed backend | BE | Done | BE-CAT-01, BE-CAT-02, BE-INV-01, BE-SAL-01, BE-SAL-03, BE-INS-02 | subagent BE-INS-03 | 2026-12-13 | independently verified; 416 tests; integrated |
+| FE-DASH-01 | Dashboard page | FE | Done | FND-07, BE-INS-01 | subagent FE-DASH-01 | 2026-12-13 | independently verified; 548 tests; integrated |
 | FE-REP-01 | Reports page | FE | Todo | FND-07, BE-INS-02, BE-INS-03 | — | — | — |
 | BE-ADM-01 | Settings, meta & payments backend | BE | Done | FND-02, FND-03, FND-05 | subagent BE-ADM-01 | 2026-12-11 | independently verified; 329 tests; last-active concurrency gap noted |
 | BE-ADM-02 | Users backend | BE | Done | FND-03, FND-05 | subagent BE-ADM-02 | 2026-12-11 | independently verified; 118 tests; integrated |
@@ -401,6 +401,9 @@ Append-only. Record actual commands and observed results, not intentions.
 | 2026-12-12 | FE-SAL-04 | Fix round 1 + re-verify | Fail | ₹/stacking/repeated headers/footers fixed; A4 void header collision remained |
 | 2026-12-12 | FE-SAL-04 | Fix round 2 + final verification | Pass | 511 tests; ₹ embedded, 9/9 void headers with positive gap, 80 mm gap, Noto licence |
 | 2026-12-12 | FE-SAL-04 + BE-INS-02 | Combined integration | Pass | API + web suites with local PG18; build 19 routes; reconcile 0 |
+| 2026-12-13 | BE-INS-03 | Independent verification | Pass | 397/416 tests; role, IST, filters, pagination, metadata sanitizer, no writes/migration |
+| 2026-12-13 | FE-DASH-01 | Independent verification | Pass (browser gap) | 548 tests; Owner/Staff fail-closed, IST/URL, chart/alerts/best sellers, states/axe |
+| 2026-12-13 | FE-DASH-01 + BE-INS-03 | Combined integration | Pass | API + web suites with local PG18; build 19 routes; reconcile 0 |
 | 2026-12-11 | BE-SAL-02 | Independent verification | Pass | 335/345 tests; IST boundaries/search/filters/summary/void/redaction |
 | 2026-12-11 | FE-SET-02 | Independent verification | Pass (browser gap) | 347 tests; users flows/guard/errors/throttle/axe |
 | 2026-12-11 | BE-SAL-02 + FE-SET-02 | Combined integration | Pass | API 345 tests; web 347 tests with capped workers; builds green |
@@ -481,6 +484,8 @@ Append-only summaries of meaningful changes.
 - FE-SAL-03 gaps: no item thumbnails (detail payload lacks `image_url`); no “payment method now inactive” note (payload lacks active flag); `?created=1` not stripped after toast; query invalidation verified by inspection only; back link may leave the app; browser visual/contrast to QA-03.
 - BE-INS-02 gaps: no in-suite 401 test (verified independently); reversed range/bad granularity use `INVALID_FILTER`; additive `meta`/`cogs_pct` fields; negative `share_pct` when profit is negative; category attribution uses the product's current category (no snapshot).
 - FE-SAL-04 gaps: rupee uses Noto Sans while digits use Manrope; A4/80 mm header reserves are estimates (3-line address tested); 80 mm page height estimates 120–500 mm; real browser/iOS/printer checks deferred to QA-03/OPS.
+- BE-INS-03 gaps: `page_size` accepts 1–100 (contract allowlist is 10/25/50/100, project-wide gap); tie-break is `id desc`; undocumented `entity_type=all` alias; free-text values are not pattern-redacted for phone numbers.
+- FE-DASH-01 gaps: best-seller Revenue toggle only re-sorts the units-ranked top five (API needs a metric/sort param); dashboard payload lacks `alerts_enabled`, previous-period margin, recent-sale payment/units; recent sales exclude voids; 360–1440 browser/contrast evidence deferred to QA-03.
 
 ---
 
