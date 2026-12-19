@@ -9,12 +9,14 @@
 > If this file conflicts with a chat message, this file wins unless the user explicitly updates it.
 > Update this file as part of every ticket.
 
-**Last updated:** 2026-12-13
-**Current phase:** Phase 3 - dashboard and activity feed done
-**Current focus:** FE-DASH-01 + BE-INS-03 Done; paused
-**Next up:** FE-REP-01 reports page and FE-SET-03 data/exports next session
-**Pause:** paused by Owner after FE-DASH-01 + BE-INS-03 on 2026-12-13
+**Last updated:** 2026-12-19
+**Current phase:** Phase 3/5 - paused mid-pair
+**Current focus:** QA-01 re-verification + FE-REP-01 completion (paused)
+**Next up:** finish QA-01 re-verification, finish FE-REP-01, then FE-SET-03 + QA-04
+**Pause:** paused by Owner on 2026-12-19; WIP preserved in worktrees and local WIP branches
 **Application code:** dashboard, activity feed, reports and receipts integrated
+**Resume QA-01:** worktree `C:\Users\Debangshu\.local\share\opencode\worktree\5b4cc9\qa-01-demo-seed`, branch `wip/qa-01-demo-seed` @ `7108b40`
+**Resume FE-REP-01:** worktree `C:\Users\Debangshu\.local\share\opencode\worktree\5b4cc9\fe-rep-01-reports`, branch `wip/fe-rep-01-reports` @ `8b60472`
 **Plan:** local-only `docs/implementation-plan.md` (intentionally not versioned)
 **Specs:** local-only `docs/specs/README.md` (intentionally not versioned)
 
@@ -117,14 +119,14 @@ Status values: `Todo`, `In progress`, `Blocked`, `Review`, `Done`.
 | BE-INS-02 | Reports financial backend | BE | Done | BE-SAL-01, BE-SAL-02, BE-CAT-02 | subagent BE-INS-02 | 2026-12-12 | independently verified; 404 tests; integrated |
 | BE-INS-03 | Activity feed backend | BE | Done | BE-CAT-01, BE-CAT-02, BE-INV-01, BE-SAL-01, BE-SAL-03, BE-INS-02 | subagent BE-INS-03 | 2026-12-13 | independently verified; 416 tests; integrated |
 | FE-DASH-01 | Dashboard page | FE | Done | FND-07, BE-INS-01 | subagent FE-DASH-01 | 2026-12-13 | independently verified; 548 tests; integrated |
-| FE-REP-01 | Reports page | FE | Todo | FND-07, BE-INS-02, BE-INS-03 | — | — | — |
+| FE-REP-01 | Reports page | FE | In progress | FND-07, BE-INS-02, BE-INS-03 | subagent FE-REP-01 | 2026-12-19 | paused mid-implementation; WIP branch `wip/fe-rep-01-reports` @ `8b60472` |
 | BE-ADM-01 | Settings, meta & payments backend | BE | Done | FND-02, FND-03, FND-05 | subagent BE-ADM-01 | 2026-12-11 | independently verified; 329 tests; last-active concurrency gap noted |
 | BE-ADM-02 | Users backend | BE | Done | FND-03, FND-05 | subagent BE-ADM-02 | 2026-12-11 | independently verified; 118 tests; integrated |
 | BE-ADM-03 | CSV exports backend | BE | Done | BE-CAT-02, BE-SAL-02 | subagent BE-ADM-03 | 2026-12-11 | independently verified; 374 DB tests; integrated |
 | FE-SET-01 | Settings core | FE | Done | FND-07, BE-ADM-01 | subagent FE-SET-01 | 2026-12-11 | independently verified; 305 tests; browser visual to QA-03 |
 | FE-SET-02 | Users management UI | FE | Done | FND-07, BE-ADM-02 | subagent FE-SET-02 | 2026-12-11 | independently verified; 347 tests; integrated |
 | FE-SET-03 | Data, exports & storage | FE | Todo | FND-07, BE-ADM-01, BE-ADM-03 | — | — | — |
-| QA-01 | Demo seed | DATA/QA | Todo | all backend data tickets | — | — | — |
+| QA-01 | Demo seed | DATA/QA | Review | all backend data tickets | subagent QA-01 | 2026-12-19 | timestamp fix applied (20 tests); re-verification interrupted; WIP branch `wip/qa-01-demo-seed` @ `7108b40` |
 | QA-02 | Critical E2E flows | QA | Todo | all FE + BE | — | — | — |
 | QA-03 | Accessibility & responsive audit | QA/FE | Todo | all FE | — | — | — |
 | QA-04 | Reconciliation & performance | QA/BE | Todo | all BE | — | — | — |
@@ -404,6 +406,10 @@ Append-only. Record actual commands and observed results, not intentions.
 | 2026-12-13 | BE-INS-03 | Independent verification | Pass | 397/416 tests; role, IST, filters, pagination, metadata sanitizer, no writes/migration |
 | 2026-12-13 | FE-DASH-01 | Independent verification | Pass (browser gap) | 548 tests; Owner/Staff fail-closed, IST/URL, chart/alerts/best sellers, states/axe |
 | 2026-12-13 | FE-DASH-01 + BE-INS-03 | Combined integration | Pass | API + web suites with local PG18; build 19 routes; reconcile 0 |
+| 2026-12-19 | QA-01 | Implementer verification | Pass | 24 products/180 sales/338 movements/218 activity; idempotent rerun; reconcile 0; 19 tests |
+| 2026-12-19 | QA-01 | Independent verification | Fail | 4 adjustments + activity future-dated (inverted offsets); guards/reset/idempotency passed |
+| 2026-12-19 | QA-01 | Fix applied | Pending re-verify | offsets 80/58/37/9; no-future/window checks; 20 seed tests; 417 API tests; max timestamps <= now; WIP `7108b40` |
+| 2026-12-19 | FE-REP-01 | Paused mid-implementation | WIP | worktree `fe-rep-01-reports`; WIP commit `8b60472`; not yet verified or merged |
 | 2026-12-11 | BE-SAL-02 | Independent verification | Pass | 335/345 tests; IST boundaries/search/filters/summary/void/redaction |
 | 2026-12-11 | FE-SET-02 | Independent verification | Pass (browser gap) | 347 tests; users flows/guard/errors/throttle/axe |
 | 2026-12-11 | BE-SAL-02 + FE-SET-02 | Combined integration | Pass | API 345 tests; web 347 tests with capped workers; builds green |
